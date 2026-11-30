@@ -376,3 +376,46 @@ YOCO 则让后半段的多个网络层共享同一份全局 KV。
 - 长文检索：YOCO-3B-1M 在论文的 1M token 大海捞针测试中取得了接近完美的准确率。
 
 ![YOCO 的实验效果](yoco-experiments.png)
+
+## PD分离与YOCO
+
+最后，我想讲讲PD分离与YOCO。把 YOCO 放进 PD 分离的推理架构里看，会发现它俩简直是天作之合。
+
+我们可以从 4 个系统工程维度，把 YOCO 对 PD 分离的影响拆透
+
+### （1）P → D 跨机传输量暴降 $L$ 倍
+
+传统 Transformer：传输量是 $O(LND)$
+
+YOCO：P 节点只需要传两样东西给 D 节点：
+
+一份全局 KV Cache（$\hat{K}, \hat{V}$）：大小 $O(ND)$
+
+Self-Decoder 的最终状态（gRet 的递归状态矩阵 $S_n$或 SWA 的最后 $C$个 token 窗口）：大小 $O(CLD)$，在长上下文下微乎其微。
+
+P → D 的网络传输量直接砍掉约 $L$ 倍（80 层模型就是省了接近 80 倍带宽）。长上下文场景下，KV 迁移几乎变成瞬移，甚至对集群网络带宽的苛刻要求都会大幅降低
+
+### （2）解锁非对称权重部署，P 节点只需加载半个模型
+
+传统 PD 分离里，P 节点和 D 节点都必须加载完整的 $L$ 层模型权重。但在 YOCO 里，我们可以把首字生成的切分点往前移一步
+
+P 节点（Prefill 池）：只加载前 $L/2$层的 Self-Decoder 权重（外加生成 $\hat{K}, \hat{V}$的 $W_K, W_V$）。
+收到长度为 $N$的 Prompt 后，P 节点把所有 $N$个 token 跑完 Self-Decoder，得到全局 $(\hat{K}, \hat{V})$、Self-Decoder 末尾状态，以及最后一个 token 的中间特征 $X^{L/2}_N$
+
+然后打包发给 D 节点。
+
+D 节点（Decode 池）：加载完整的 $L$层权重（Self-Decoder + Cross-Decoder）。
+收到 P 节点发来的数据包后，D 节点直接把 $X^{L/2}_N$送进 Cross-Decoder 跑一遍，吐出第一个回复词 $x_{N+1}$；之后每生成一个新词，都在 D 节点完整走一遍 Self-Decoder（更新状态、往全局 KV 里追加 1 个 token）和 Cross-Decoder。
+
+P 节点显存占用直接减半（模型权重砍半 + 不存全层 KV），原本需要 8 卡 TP（张量并行）才能放下的 70B/65B 模型，在 P 节点上 4 卡就能跑，直接减少跨卡 All-Reduce 通信开销。
+
+### （3）P/D 机器配比重构 + Prefix Caching 成本骤降
+
+P 集群规模大幅缩水：因为 P 节点只跑一半层数，且复杂度从 $O(LN^2D)$降到线性 $O(LND)$，处理长文本 Prompt 的速度提速几十倍。整个在线推理集群里，原本为了扛住长文 TTFT 而堆出来的大量 P 节点可以大幅裁减，把算力预算更多倾斜给 D 节点。
+
+### （4）D 节点上的新挑战
+
+在 PD 分离的 D 节点上，YOCO 有两个非常现实的工程痛点：
+
+- Decode 阶段是典型的 Memory-Bandwidth Bound 在 D 节点生成 1 个新 token 时，后 $L/2$层的 Cross-Decoder 每一层依然要把那份全局 KV Cache 从 HBM 里完整读一遍
+- D 节点的推理引擎改造更复杂（双轨状态管理） 标准 Transformer 只需要一套 PagedAttention 来管所有层的 KV Block。 YOCO 的 D 节点必须同时维护两套生命周期完全不同的状态池：一套用 PagedAttention 管随长度增长的全局 $(\hat{K}, \hat{V})$，另一套管 Self-Decoder 的固定大小状态（gRet 的递归矩阵 $S_n$或 SWA 的环形缓冲）。在做连续批处理（Continuous Batching）、请求抢占（Preemption）或 Prefix Cache 复用时，不仅要复用全局 KV，还必须精确对齐并保存前缀边界处的 Self-Decoder 状态，工程实现复杂度高于纯 Transformer。
