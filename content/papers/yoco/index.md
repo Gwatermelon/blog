@@ -5,8 +5,15 @@ lastmod: 2026-11-30
 draft: false
 description: "精读 YOCO：通过 Decoder-Decoder 架构、跨层共享全局 KV Cache 与无损 Prefill 早退，降低长上下文推理的显存占用和首字延迟。"
 summary: "精读 YOCO：通过 Decoder-Decoder 架构、跨层共享全局 KV Cache 与无损 Prefill 早退，降低长上下文推理的显存占用和首字延迟。"
-tags: ["AI 基础", "YOCO", "KV Cache", "Gated Retention", "Sliding-Window Attention"]
-categories: ["AI 基础原理"]
+tags: ["论文研读", "YOCO", "KV Cache", "Gated Retention", "Sliding-Window Attention"]
+categories: ["论文研读"]
+aliases: ["/ai-fundamentals/yoco/"]
+series: ["论文研读"]
+paperStatus: "已读"
+paperDomain: "长上下文推理"
+paperVenue: "arXiv"
+paperUrl: "https://arxiv.org/abs/2405.05254"
+authors: ["Yutao Sun", "Li Dong", "Yi Zhu", "Shaohan Huang", "Wenhui Wang", "Shuming Ma", "Quanlu Zhang", "Jianyong Wang", "Furu Wei"]
 math: true
 imageLoading: eager
 ShowToc: true
