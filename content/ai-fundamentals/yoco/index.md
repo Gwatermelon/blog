@@ -258,7 +258,7 @@ $$
 D_{nm} =
 \begin{cases}
 \prod_{i=m+1}^{n} \gamma_i, & n \ge m \\
-0, & n < m
+0, & n \lt m
 \end{cases}
 $$
 
@@ -272,7 +272,7 @@ $\Theta, \bar{\Theta}$：复数形式的位置编码（本质上就是 RoPE 旋�
 
 $\gamma = \text{sigmoid}(XW_\gamma)^{1/\tau}$：这就是动态遗忘门。通过线性投影 、$XW_\gamma$算出每个 token 对应的标量门控，过 sigmoid 压到 $(0,1)$之间
 
-衰减掩码矩阵 $D_{nm}$：同时干了两件事$n < m$时为 $0$，充当因果掩码；$n \ge m$时等于 $\prod_{i=m+1}^{n} \gamma_i$，表示从第 $m$个 token 走到第 $n$个 token，中间经历的所有遗忘门的连乘积。
+衰减掩码矩阵 $D_{nm}$：同时干了两件事$n \lt m$时为 $0$，充当因果掩码；$n \ge m$时等于 $\prod_{i=m+1}^{n} \gamma_i$，表示从第 $m$个 token 走到第 $n$个 token，中间经历的所有遗忘门的连乘积。
 
 $(QK^\top \odot D)V$：把标准注意力的 $\text{softmax}$扔掉了，直接用 $D$做加权。
 
