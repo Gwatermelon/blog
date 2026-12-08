@@ -117,7 +117,7 @@ $$
 - 当前词的 Query：$\mathbf{q}_{t,i}^C=W_i^{UQ}\mathbf{c}_t^Q$（其中 $W_i^{UQ}$ 形状为 $128\times1536$）
 - 历史词的 Key：$\mathbf{k}_{j,i}^C=W_i^{UK}\mathbf{c}_j^{KV}$（其中 $W_i^{UK}$ 形状为 $128\times512$，$\mathbf{c}_j^{KV}$ 存在缓存里）
 
-现在我们要算它俩的点积得分 $(\mathbf{q}_{t,i}^C)^\top\mathbf{k}_{j,i}^C$：
+现在我们要算它俩的点积得分 $(\mathbf{q}&#95;{t,i}^C)^\top\mathbf{k}&#95;{j,i}^C$：
 
 $$
 \begin{aligned}
@@ -132,7 +132,7 @@ $$
 
 - 这两个矩阵在模型部署上线前就是完全固定的！
 - 所以在推理引擎加载模型时，我们直接离线把它们乘好，合并成一个新的静态权重矩阵 $W_i^{Q\text{-abs}}$（形状为 $1536\times512$）。这就叫 $W^{UK}$ 被吸收进了 Query 侧权重里。
-- 吸收后的效果：在线推理时，我们根本不需要把缓存里的 $\mathbf{c}_j^{KV}$ 乘以 $W_i^{UK}$ 还原成 $\mathbf{k}_{j,i}^C$，直接让 $\mathbf{c}_t^Q$ 穿过合并后的矩阵去和压缩缓存 $\mathbf{c}_j^{KV}$ 算内积就行了！
+- 吸收后的效果：在线推理时，我们根本不需要把缓存里的 $\mathbf{c}&#95;j^{KV}$ 乘以 $W_i^{UK}$ 还原成 $\mathbf{k}&#95;{j,i}^C$，直接让 $\mathbf{c}_t^Q$ 穿过合并后的矩阵去和压缩缓存 $\mathbf{c}_j^{KV}$ 算内积就行了！
 
 2. Value 侧吸收：$W^{UV}$ 被吸收进输出矩阵 $W^O$
 
@@ -154,7 +154,7 @@ $$
 $$
 
 1. 在加载模型时，把 $W_i^O$（$5120\times128$）和 $W_i^{UV}$（$128\times512$）提前乘好，合并成一个静态矩阵 $W_i^{O\text{-abs}}$（$5120\times512$）。
-2. 在线推理时，我们同样不需要把缓存里的 $\mathbf{c}_j^{KV}$ 还原成 $\mathbf{v}_{j,i}^C$！而是直接对显存里的 512 维 $\mathbf{c}_j^{KV}$ 做注意力加权求和，最后再统一乘一次合并后的 $W_i^{O\text{-abs}}$。
+2. 在线推理时，我们同样不需要把缓存里的 $\mathbf{c}&#95;j^{KV}$ 还原成 $\mathbf{v}&#95;{j,i}^C$！而是直接对显存里的 512 维 $\mathbf{c}_j^{KV}$ 做注意力加权求和，最后再统一乘一次合并后的 $W_i^{O\text{-abs}}$。
 
 所以我们会发现，矩阵吸收是一个非常好的技术。但是当我们准备给 Query 和 Key 加上 RoPE 位置编码时就有问题：
 
@@ -200,7 +200,7 @@ $$
 
 投影矩阵 $W^{QR}\in\mathbb{R}^{(d_h^Rn_h)\times d_c'}$：形状为 $(64\times128)\times1536=8192\times1536$
 
-乘完得到总向量 $\mathbf{q}_t^R$：8192 维 $\xrightarrow{\text{加上位置 }t\text{ 的 RoPE}}$ 切成 128 个头，每个头分到一个 64 维的 $\mathbf{q}_{t,i}^R$。
+乘完得到总向量 $\mathbf{q}&#95;t^R$：8192 维 $\xrightarrow{\text{加上位置 }t\text{ 的 RoPE}}$ 切成 128 个头，每个头分到一个 64 维的 $\mathbf{q}&#95;{t,i}^R$。
 
 注意：每个头 $i$ 都有自己独立的 $\mathbf{q}_{t,i}^R$（所以带着下标 $i$）。
 
@@ -230,9 +230,9 @@ $$
 
 这里有三个值得留意的细节：
 
-1. 分子 $\mathbf{q}_{t,i}^\top\mathbf{k}_{j,i}$ 自动拆成两项相加：
+1. 分子 $\mathbf{q}&#95;{t,i}^\top\mathbf{k}&#95;{j,i}$ 自动拆成两项相加：
 
-因为 $\mathbf{q}_{t,i}$ 和 $\mathbf{k}_{j,i}$ 都是两段拼接的，所以两个 192 维向量的内积，等价于“前 128 维内积 + 后 64 维内积”：
+因为 $\mathbf{q}&#95;{t,i}$ 和 $\mathbf{k}&#95;{j,i}$ 都是两段拼接的，所以两个 192 维向量的内积，等价于“前 128 维内积 + 后 64 维内积”：
 
 $$
 \mathbf{q}_{t,i}^\top\mathbf{k}_{j,i}=\underbrace{(\mathbf{q}_{t,i}^C)^\top\mathbf{k}_{j,i}^C}_{\text{内容相似度（推理时走矩阵吸收）}}+\underbrace{(\mathbf{q}_{t,i}^R)^\top\mathbf{k}_j^R}_{\text{相对位置相似度（携带 RoPE）}}
