@@ -81,6 +81,18 @@ hasCJKLanguage = true
   [params.githubContributions]
     username = "Gwatermelon"
 
+  # Keep a little typo tolerance for long terms without making MLA or RoPE
+  # match a single-letter substitution anywhere in the article body.
+  [params.fuseOpts]
+    threshold = 0.2
+    ignoreLocation = true
+    keys = [
+      { name = "title", weight = 4 },
+      { name = "summary", weight = 2 },
+      { name = "content", weight = 1 },
+      { name = "permalink", weight = 1 }
+    ]
+
   [[params.socialIcons]]
     name = "github"
     url = "https://github.com/Gwatermelon"
