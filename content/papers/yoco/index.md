@@ -183,7 +183,7 @@ $X^{l+1} = \text{SwiGLU}(\text{LN}(Y^l)) + Y^l$ h和self decode 一模一样，�
 
 #### 显存大幅下降
 
-|  | KV Cache Memory |
+| 模型架构 | KV Cache Memory |
 | --- | --- |
 | Transformer | $O(LND)$ |
 | YOCO | $O((N+L)D)$ |

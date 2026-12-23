@@ -223,7 +223,14 @@ Table 3 | **Stored and Recomputed Intermediate Activations** We list per token a
 
 {{< merged-table >}}
 <table>
-  <thead><tr><th>Activations</th><th>$x_{l_0}$</th><th>$\mathcal{F}(\mathcal{H}_l^{\mathrm{pre}}x_l,W_l)$</th><th>$x_l$</th><th>$\mathcal{H}_l^{\mathrm{pre}}x_l$</th><th>$\operatorname{RMSNorm}(\mathcal{H}_l^{\mathrm{pre}}x_l)$</th></tr></thead>
+  <thead><tr>
+    <th scope="col">Activations</th>
+    <th scope="col">段首输入<br>$x_{l_0}$</th>
+    <th scope="col">子层输出<br>$\mathcal{F}(\mathcal{H}_l^{\mathrm{pre}}x_l,W_l)$</th>
+    <th scope="col">当前层输入<br>$x_l$</th>
+    <th scope="col">残差流聚合结果<br>$\mathcal{H}_l^{\mathrm{pre}}x_l$</th>
+    <th scope="col">归一化结果<br>$\operatorname{RMSNorm}(\mathcal{H}_l^{\mathrm{pre}}x_l)$</th>
+  </tr></thead>
   <tbody>
     <tr><th>Size (Elements)</th><td>$nC$</td><td>$C$</td><td>$nC$</td><td>$C$</td><td>$C$</td></tr>
     <tr><th>Stored Method</th><td>Every $L_r$ layers</td><td>Every layer</td><td colspan="3">Transient inside $L_r$ layers</td></tr>
