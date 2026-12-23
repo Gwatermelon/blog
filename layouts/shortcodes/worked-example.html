@@ -1,0 +1,55 @@
+{{- $kind := .Get 0 -}}
+{{- /* The article contains the complete calculation without scripting. */ -}}
+<figure class="worked" data-example="{{ $kind }}" hidden>
+  {{- if eq $kind "attention" }}
+  <figcaption>换一个分数，重算这一行</figcaption>
+  <div class="worked-setting">
+    <span>位置 3 的指数</span>
+    <div role="group" aria-label="位置 3 的指数">
+      {{- range slice 1 2 4 8 16 }}
+      <button type="button" aria-pressed="{{ eq . 4 }}" data-value="{{ . }}">{{ . }}</button>
+      {{- end }}
+    </div>
+  </div>
+  <div class="worked-note">各位置的 Softmax 概率</div>
+  <div class="weight-chart" role="img" aria-label="四个位置的 Softmax 概率">
+    {{- range slice 1 2 3 4 }}
+    <div class="weight" aria-hidden="true"><div><b></b></div><span>位置 {{ . }}</span><strong></strong></div>
+    {{- end }}
+  </div>
+  <div class="worked-metrics" aria-live="polite" aria-atomic="true">
+    <div><span>统一基准后的输出</span><b data-result></b></div>
+    <div><span>直接相加的输出</span><b data-naive></b></div>
+  </div>
+  <div class="worked-note" data-note></div>
+  {{- else if eq $kind "capacity" }}
+  <figcaption>16 个 token，三种分配方式</figcaption>
+  <div class="worked-setting">
+    <div role="group" aria-label="分配方式">
+      <button type="button" aria-pressed="true" data-mode="original">原分组</button>
+      <button type="button" aria-pressed="false" data-mode="balanced">均匀分组</button>
+      <button type="button" aria-pressed="false" data-mode="pooled">共享名额</button>
+    </div>
+  </div>
+  <div class="worked-setting">
+    <span>容量系数</span>
+    <div role="group" aria-label="容量系数">
+      {{- range slice "1.0" "1.5" "2.0" }}
+      <button type="button" aria-pressed="{{ eq . "1.0" }}" data-value="{{ . }}">{{ . }}</button>
+      {{- end }}
+    </div>
+  </div>
+  <div class="slot-chart" role="img" aria-label="两组 token 的专家分配"></div>
+  <div class="slot-legend" aria-hidden="true">
+    <span><i class="slot used"></i>已用</span><span><i class="slot"></i>空闲</span><span><i class="slot dropped"></i>溢出</span>
+  </div>
+  <div class="worked-metrics" aria-live="polite" aria-atomic="true">
+    <div><span>已用位置</span><b data-used></b></div>
+    <div><span>溢出 token</span><b data-dropped></b></div>
+    <div><span>空闲位置</span><b data-free></b></div>
+  </div>
+  <div class="worked-note" data-note></div>
+  {{- else }}
+    {{- errorf "Unknown worked example %q at %s" $kind .Position -}}
+  {{- end }}
+</figure>

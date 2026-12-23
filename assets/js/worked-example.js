@@ -1,0 +1,76 @@
+import { allocateSlots, attentionRow } from './worked-example-math.js';
+
+const decimal = n => Number(n.toFixed(3));
+const pair = values => '(' + values.map(decimal).join(', ') + ')';
+
+function drawAttention(figure, third) {
+  const { probabilities, result, naive, scales } = attentionRow(third);
+  const percents = probabilities.map(n => Number((n * 100).toFixed(1)) + '%');
+  figure.querySelectorAll('.weight').forEach((bar, i) => {
+    bar.querySelector('b').style.height = percents[i];
+    bar.querySelector('strong').textContent = percents[i];
+  });
+  figure.querySelector('.weight-chart').setAttribute('aria-label', '位置 1 至 4 的概率依次为 ' + percents.join('、'));
+  figure.querySelector('[data-result]').textContent = pair(result);
+  figure.querySelector('[data-naive]').textContent = pair(naive);
+  const note = scales[0] === scales[1] ? '两个块的最大值相同，直接相加也能得到正确结果。' :
+    '先把第' + (scales[0] < 1 ? '一' : '二') + '块的分子和分母都乘以 ' + Math.min(...scales) + '，再相加。';
+  figure.querySelector('[data-note]').textContent = note;
+}
+
+function drawCapacity(figure, factor) {
+  const mode = figure.querySelector('[data-mode][aria-pressed=true]').dataset.mode;
+  const { rows, capacity, used, dropped, free } = allocateSlots(mode, factor);
+  const chart = figure.querySelector('.slot-chart');
+  chart.replaceChildren();
+  const describe = [];
+  const cell = (text, className) => {
+    const element = document.createElement('div');
+    element.className = className;
+    element.textContent = text;
+    chart.append(element);
+    return element;
+  };
+  cell('', 'slot-head');
+  for (let i = 1; i <= 4; i++) cell('专家 ' + i, 'slot-head');
+  rows.forEach((row, i) => {
+    const label = rows.length === 1 ? '合并' : i === 0 ? 'A 组' : 'B 组';
+    cell(label, 'slot-head');
+    row.forEach((entry, column) => {
+      const box = cell('', 'slot-box');
+      for (const kind of ['used', 'free', 'dropped']) {
+        for (let n = 0; n < entry[kind]; n++) {
+          const slot = document.createElement('i');
+          slot.className = 'slot ' + kind;
+          box.append(slot);
+        }
+      }
+      describe.push(label + '专家 ' + (column + 1) + ' 已用 ' + entry.used + '，空闲 ' + entry.free + '，溢出 ' + entry.dropped);
+    });
+  });
+  chart.setAttribute('aria-label', describe.join('。'));
+  for (const [key, value] of Object.entries({ used, free, dropped })) {
+    figure.querySelector('[data-' + key + ']').textContent = value;
+  }
+  const quota = rows.length === 1 ? '合并后，每个专家共享 ' : '每组为每个专家预留 ';
+  figure.querySelector('[data-note]').textContent =
+    quota + capacity + ' 个位置，溢出率为 ' + (dropped / 16 * 100) + '%。';
+}
+
+for (const figure of document.querySelectorAll('[data-example]')) {
+  function render() {
+    const value = Number(figure.querySelector('[data-value][aria-pressed=true]').dataset.value);
+    if (figure.dataset.example === 'attention') drawAttention(figure, value);
+    else drawCapacity(figure, value);
+  }
+  figure.addEventListener('click', event => {
+    const pressed = event.target.closest('button');
+    if (!pressed) return;
+    for (const button of pressed.parentElement.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button === pressed));
+    }
+    render();
+  });
+  render();
+  figure.hidden = false;
+}
