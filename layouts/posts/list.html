@@ -3,7 +3,12 @@
 <header class="page-header article-feed-header">
   {{- partial "breadcrumbs.html" . }}
   <span class="todo-eyebrow">ARTICLE ARCHIVE</span>
-  <h1>{{ .Title }}</h1>
+  <div class="archive-heading">
+    <h1>{{ .Title }}</h1>
+    {{- with .OutputFormats.Get "RSS" }}
+      <a href="{{ .RelPermalink }}" type="application/rss+xml" title="订阅技术文章，不含关于和 Todo">订阅文章 RSS</a>
+    {{- end }}
+  </div>
   {{- with .Description }}<div class="post-description">{{ . | markdownify }}</div>{{- end }}
 </header>
 

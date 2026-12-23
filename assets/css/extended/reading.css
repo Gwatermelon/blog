@@ -17,6 +17,9 @@ body .github-contributions-eyebrow { color: #197532; }
   color: var(--secondary); font-size: 14px;
 }
 .feed-heading h1 { color: var(--primary); font-size: 25px; letter-spacing: -.02em; }
+.archive-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.archive-heading a { padding-block: 10px; color: var(--accent); font-size: 15px; font-weight: 560; }
+.archive-heading a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .feed-heading a { display: inline-flex; align-items: center; min-height: 40px; gap: 6px; }
 .feed-heading .feed-rss { color: var(--accent); margin-inline-start: auto; font-weight: 600; }
 .feed-heading a:hover, .compact-nav a:hover { text-decoration: underline; text-underline-offset: .25em; }
