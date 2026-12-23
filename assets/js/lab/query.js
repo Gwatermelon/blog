@@ -39,6 +39,65 @@ export function matchArticle(record, terms) {
   return { score, offset };
 }
 
+// Slice after separating the prose. Slicing TeX first can expose half a
+// fraction, an unmatched dollar sign or the middle of a matrix in the results.
+export function prosePassages(content) {
+  return content
+    .replace(/\$\$[\s\S]*?\$\$/g, '\n')
+    .replace(/\$([^$]+)\$/g, (_, math) =>
+      /^[\p{L}\d., +-]{1,20}$/u.test(math.trim()) ? math.trim() : '…')
+    .split(/[\r\n]+|(?<=[。！？；])/)
+    .map(s => s.replace(/^…\s*[，：、]\s*/, ''))
+    .map(s => s.trim().replace(/\s+/g, ' '))
+    .filter(s => s && !/\\[a-zA-Z]+|\$|[_^]\{|&#?\w+;/.test(s))
+    .map(text => ({ text, lower: normalize(text) }));
+}
+
+export function matchPreview(record, terms, offset) {
+  const wanted = terms.filter(term => locate(record.title, term) < 0);
+  let snippet = record.description;
+  if (offset >= 0) {
+    let best = 0;
+    for (const {text, lower} of record.passages) {
+      const hits = wanted.map(term => locate(lower, term)).filter(i => i >= 0);
+      if (!hits.length) continue;
+      const first = Math.min(...hits);
+      let start = text.length <= 115 ? 0 : Math.max(0, first - 30);
+      if (start && /[a-z0-9]/i.test(text[start - 1]) && /[a-z0-9]/i.test(text[start])) {
+        const boundary = text.slice(start, first).search(/\s/);
+        if (boundary >= 0) start += boundary + 1;
+      }
+      const end = start + 115;
+      const score = hits.filter(i => i < end).length * 10 +
+        (/[。！？]$/.test(text) ? 3 : 0) + (text.length <= 115 ? 2 : 0) -
+        (text.includes('…') ? 2 : 0) - (/https?:\/\/|[={}]/.test(text) ? 3 : 0);
+      if (score <= best) continue;
+      best = score;
+      snippet = (start ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '');
+    }
+  }
+  // A tag may not occur anywhere in the title or the prose. Keep it visible,
+  // and account for literal hits inside code or math without injecting markup.
+  const tags = new Set();
+  const notes = [];
+  const shown = normalize(snippet);
+  for (const term of wanted) {
+    if (locate(shown, term) >= 0) continue;
+    let i = record.tags.indexOf(term);
+    if (i < 0) i = record.tags.findIndex(tag => locate(tag, term) >= 0);
+    if (i >= 0) tags.add(record.tagNames[i]);
+    else {
+      const at = locate(record.body, term);
+      if (at >= 0) notes.push(record.text.slice(at, at + term.length));
+      else if (locate(record.summary, term) >= 0) notes.push(term);
+    }
+  }
+  const sources = [];
+  if (tags.size) sources.push('标签 · ' + [...tags].join('、'));
+  if (notes.length) sources.push('另含 · ' + notes.join('、'));
+  return { snippet, source: sources.join('　') };
+}
+
 export function fitsDuration(minutes, duration) {
   if (duration === 'short') return minutes <= 5;
   if (duration === 'medium') return minutes > 5 && minutes <= 10;

@@ -1,5 +1,5 @@
 import { saved, syncSaveButton } from './common.js';
-import { fitsDuration, locate, matchArticle, normalize, termsFor } from './query.js';
+import { fitsDuration, locate, matchArticle, matchPreview, normalize, prosePassages, termsFor } from './query.js';
 
 const query = document.querySelector('#query');
 const section = document.querySelector('#section');
@@ -16,14 +16,15 @@ const filters = document.querySelectorAll('[data-section]');
 const records = [...list.children].map((row, index) => {
   const link = row.querySelector('h2 a');
   const desc = row.querySelector('p');
+  const tagNames = row.dataset.tags.split('|');
   return {
     row, index, link, desc, button: row.querySelector('[data-save]'),
     key: row.dataset.key, section: row.dataset.channel,
     minutes: Number(row.dataset.minutes),
     heading: link.textContent, title: normalize(link.textContent),
     description: desc.textContent, summary: normalize(desc.textContent),
-    tags: row.dataset.tags.split('|').map(normalize),
-    body: '', text: ''
+    tagNames, tags: tagNames.map(normalize),
+    body: '', text: '', passages: []
   };
 });
 
@@ -44,7 +45,9 @@ async function loadText() {
     const byPath = new Map(data.map(item => [new URL(item.permalink, location.href).pathname, item.content]));
     if (!records.every(record => typeof byPath.get(record.key) === 'string')) throw new Error('Incomplete index');
     for (const record of records) {
-      record.text = byPath.get(record.key).normalize('NFKC').trim().replace(/\s+/g, ' ');
+      const content = byPath.get(record.key);
+      record.passages = prosePassages(content);
+      record.text = content.normalize('NFKC').trim().replace(/\s+/g, ' ');
       record.body = normalize(record.text);
     }
     state = 'ready';
@@ -84,15 +87,12 @@ function highlight(node, value, terms) {
   node.append(value.slice(start));
 }
 
-function excerpt(record, offset) {
-  if (offset < 0) return record.description;
-  const start = Math.max(0, offset - 32);
-  const end = Math.min(record.text.length, offset + 70);
-  const snippet = record.text.slice(start, end).replace(/\$([^$]+)\$/g, '$1');
-  return (start ? '…' : '') + snippet + (end < record.text.length ? '…' : '');
-}
-
+// WebKit limits repeated history writes. Keep a normal change synchronous,
+// but collapse bursts of keyboard and filter events to the latest URL.
+const recentWrites = [];
+let urlTimer;
 function updateURL() {
+  clearTimeout(urlTimer);
   const params = new URLSearchParams();
   if (query.value.trim()) params.set('q', query.value.trim());
   if (section.value) params.set('section', section.value);
@@ -100,7 +100,15 @@ function updateURL() {
   if (order.value) params.set('sort', order.value);
   if (onlySaved) params.set('saved', '1');
   const url = location.pathname + (params.size ? '?' + params : '');
-  if (location.pathname + location.search !== url) history.replaceState(null, '', url);
+  if (location.pathname + location.search === url) return;
+  const now = performance.now();
+  while (recentWrites.length && now - recentWrites[0] >= 1000) recentWrites.shift();
+  if (recentWrites.length >= 8) {
+    urlTimer = setTimeout(updateURL, Math.ceil(1000 - now + recentWrites[0]));
+    return;
+  }
+  history.replaceState(null, '', url);
+  recentWrites.push(now);
 }
 
 function render() {
@@ -140,7 +148,16 @@ function render() {
     syncSaveButton(record.button);
     highlight(record.link, record.heading, terms);
     record.desc.hidden = !searching;
-    if (searching) highlight(record.desc, excerpt(record, offset), terms);
+    if (searching) {
+      const { snippet, source } = matchPreview(record, terms, offset);
+      highlight(record.desc, snippet, terms);
+      if (source) {
+        const hint = document.createElement('span');
+        hint.className = 'hit-source';
+        highlight(hint, source, terms);
+        record.desc.prepend(hint);
+      }
+    }
     fragment.append(record.row);
   }
   list.replaceChildren(fragment);

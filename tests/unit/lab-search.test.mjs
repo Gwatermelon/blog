@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitsDuration, locate, matchArticle, normalize, termsFor } from '../../assets/js/lab/query.js';
+import { fitsDuration, locate, matchArticle, matchPreview, normalize, prosePassages, termsFor } from '../../assets/js/lab/query.js';
 
 const entry = (values) => ({ title: '', tags: [], summary: '', body: '', ...values });
 
@@ -41,6 +41,27 @@ test('the title outranks tags, summary and repeated body references', () => {
   const phrase = termsFor('KV Cache');
   assert.ok(matchArticle(entry({ title: 'kv cache' }), phrase).score >
     matchArticle(entry({ title: 'kv 分组 cache' }), phrase).score);
+});
+
+test('previews prefer a complete sentence and leave a tag-only match visible', () => {
+  const text = '上传梯度。$$ \\begin{matrix} X & Y \\\\ W & V \\end{matrix} $$\nRoPE 旋转位置编码。接着计算 $\\frac{X}{Y}$。';
+  const record = entry({
+    text, passages: prosePassages(text), body: normalize(text), tagNames: ['模型压缩'], tags: ['模型压缩'],
+    description: '示例文章', summary: '示例文章'
+  });
+  const preview = query => {
+    const terms = termsFor(query);
+    return matchPreview(record, terms, matchArticle(record, terms).offset);
+  };
+  assert.deepEqual(preview('ＲｏＰＥ'), { snippet: 'RoPE 旋转位置编码。', source: '' });
+  assert.deepEqual(preview('模型压缩'), { snippet: '示例文章', source: '标签 · 模型压缩' });
+  assert.deepEqual(preview('模型压缩 RoPE'), { snippet: 'RoPE 旋转位置编码。', source: '标签 · 模型压缩' });
+  assert.deepEqual(preview('\\frac'), { snippet: '示例文章', source: '另含 · \\frac' });
+});
+
+test('a tag explains the match before the text index arrives', () => {
+  const record = entry({ tags: ['awq'], tagNames: ['AWQ'], description: '权重量化', summary: '权重量化' });
+  assert.deepEqual(matchPreview(record, ['awq'], -1), { snippet: '权重量化', source: '标签 · AWQ' });
 });
 
 test('reading-time filters have no gap or overlap', () => {

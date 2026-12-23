@@ -106,6 +106,14 @@ test('an article shared between topics points to the right next question', async
   await expect(links).toHaveCount(2);
 });
 
+test('a tag-only match is visible in the result when full-text search is unavailable', async ({ page }) => {
+  await page.route('**/index.json', route => route.abort());
+  await page.goto(catalog + '?q=模型压缩');
+  await expect(page.locator('.index-issue')).toBeVisible();
+  const row = page.locator('.result[data-key="/model-inference/optimal-brain-surgeon/"]');
+  await expect(row.locator('.hit-source mark')).toHaveText('模型压缩');
+});
+
 test('index fetches text on first use, restores query and supports keyboard navigation', async ({ page }) => {
   let requests = 0;
   page.on('request', request => { if (request.url().endsWith('/index.json')) requests++; });
@@ -132,6 +140,22 @@ test('index fetches text on first use, restores query and supports keyboard navi
   await page.locator('.result h2 a').first().click();
   await page.locator('[data-back]').click();
   await expect(query).toHaveValue('RoPE');
+});
+
+test('rapid filter changes leave a shareable URL for the last choice', async ({ page }) => {
+  await page.goto(catalog);
+  await page.locator('#section').evaluate(select => {
+    for (let i = 0; i < 14; i++) {
+      select.value = i % 2 ? 'math' : 'model-inference';
+      select.dispatchEvent(new Event('change'));
+    }
+    select.value = 'papers';
+    select.dispatchEvent(new Event('change'));
+  });
+  await expect(page.locator('.result').first()).toHaveAttribute('data-channel', 'papers');
+  await expect(page).toHaveURL(/section=papers/);
+  await page.reload();
+  await expect(page.locator('#section')).toHaveValue('papers');
 });
 
 test('Enter waits for a pending body search and opens its best match', async ({ page }) => {
