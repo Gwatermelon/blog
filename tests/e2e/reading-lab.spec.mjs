@@ -31,6 +31,25 @@ test('all three previews have reachable navigation and stay out of canonical dis
   }
 });
 
+test('classic links stay on the review deployment without changing canonical URLs', async ({ page, baseURL }) => {
+  const preview = 'https://review.pages.dev';
+  await page.route(preview + '/**', async route => {
+    const url = new URL(route.request().url());
+    const response = await route.fetch({ url: new URL(url.pathname + url.search, baseURL).href });
+    await route.fulfill({ response });
+  });
+  await page.goto(preview + '/');
+  const first = page.locator('.home-feed .entry-link').first();
+  const path = await first.evaluate(a => a.pathname);
+  await expect(first).toHaveAttribute('href', preview + path);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://zhangge.dev/');
+  await expect(page.locator('.github-contributions-profile')).toHaveAttribute('href', /^https:\/\/github\.com\//);
+  await first.click();
+  await expect(page).toHaveURL(preview + path);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://zhangge.dev' + path);
+  await expect(page.locator('.post-content')).toBeVisible();
+});
+
 test('journal updates both single-layer estimates and persists the theme', async ({ page }) => {
   await page.goto('/lab/journal/');
   await expect(page.locator('.cache-field circle')).toHaveCount(512);

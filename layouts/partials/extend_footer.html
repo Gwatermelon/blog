@@ -9,3 +9,18 @@
   })();
 </script>
 {{- end }}
+{{- if site.Home.OutputFormats.Get "lab" }}
+{{- /* Keep canonical metadata intact. On a Pages preview only, classic
+      PaperMod links should let reviewers continue reading the same build. */ -}}
+<script>
+  (() => {
+    if (!location.hostname.endsWith('.pages.dev')) return;
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) return;
+    const source = new URL(canonical.href).origin;
+    for (const link of document.querySelectorAll('a[href]')) {
+      if (link.origin === source) link.setAttribute('href', location.origin + link.pathname + link.search + link.hash);
+    }
+  })();
+</script>
+{{- end }}
