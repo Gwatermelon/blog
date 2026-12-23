@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitsDuration, locate, matchArticle, matchPreview, normalize, prosePassages, termsFor } from '../../assets/js/lab/query.js';
+import { fitsDuration, locate, matchArticle, matchPreview, normalize, prosePassages, suggestTag, termsFor } from '../../assets/js/lab/query.js';
 
 const entry = (values) => ({ title: '', tags: [], summary: '', body: '', ...values });
 
@@ -62,6 +62,18 @@ test('previews prefer a complete sentence and leave a tag-only match visible', (
 test('a tag explains the match before the text index arrives', () => {
   const record = entry({ tags: ['awq'], tagNames: ['AWQ'], description: '权重量化', summary: '权重量化' });
   assert.deepEqual(matchPreview(record, ['awq'], -1), { snippet: '权重量化', source: '标签 · AWQ' });
+});
+
+test('a correction needs an unambiguous tag or word and preserves digits', () => {
+  const tags = ['Transformer', 'EAGLE-3', 'Speculative Decoding', 'Attention', 'MLA'];
+  for (const miss of ['Tranformer', 'Trnasformer', 'Transforemr', 'Transformerz']) {
+    assert.equal(suggestTag(miss, tags), 'Transformer');
+  }
+  assert.equal(suggestTag('Eagle3', tags), 'EAGLE-3');
+  assert.equal(suggestTag('Specualtive', tags), 'Speculative');
+  assert.equal(suggestTag('Eagle-2', tags), '');
+  assert.equal(suggestTag('MAL', tags), '');
+  assert.equal(suggestTag('abcdefgh', ['abcdefgi', 'abcdefgj']), '');
 });
 
 test('reading-time filters have no gap or overlap', () => {

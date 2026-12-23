@@ -142,6 +142,23 @@ test('index fetches text on first use, restores query and supports keyboard navi
   await expect(query).toHaveValue('RoPE');
 });
 
+test('misspellings offer an opt-in correction within the current filters', async ({ page }) => {
+  await page.goto(catalog + '?section=model-inference&q=Eagle3');
+  const suggestion = page.locator('.correction button');
+  await expect(page.locator('#query')).toHaveValue('Eagle3');
+  await expect(suggestion).toHaveText('EAGLE-3');
+  await suggestion.click();
+  await expect(page.locator('#section')).toHaveValue('model-inference');
+  await expect(page.locator('#query')).toHaveValue('EAGLE-3');
+  await expect(page.locator('.result h2').first()).toContainText('DFlash');
+  await page.locator('#query').fill('Eagle-2');
+  await expect(page.locator('.result p mark').first()).toHaveText('EAGLE-2');
+  await expect(suggestion).toBeHidden();
+  await page.locator('#query').fill('Eagle-9');
+  await expect(page.locator('.empty')).toBeVisible();
+  await expect(suggestion).toBeHidden();
+});
+
 test('rapid filter changes leave a shareable URL for the last choice', async ({ page }) => {
   await page.goto(catalog);
   await page.locator('#section').evaluate(select => {
@@ -188,7 +205,7 @@ test('filter state survives reload, with local favorites and a safe empty state'
   await page.click('#reset');
   await page.fill('#query', '<b>not-an-article</b>');
   await expect(page.locator('.empty')).toContainText('没找到匹配的文章');
-  await page.locator('.queries button').first().click();
+  await page.locator('.empty').getByRole('button', { name: 'KV Cache' }).click();
   await expect(page.locator('.empty')).toBeHidden();
   await fitsScreen(page);
 });

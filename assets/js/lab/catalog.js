@@ -1,5 +1,5 @@
 import { saved, syncSaveButton } from './common.js';
-import { fitsDuration, locate, matchArticle, matchPreview, normalize, prosePassages, termsFor } from './query.js';
+import { fitsDuration, locate, matchArticle, matchPreview, normalize, prosePassages, suggestTag, termsFor } from './query.js';
 
 const query = document.querySelector('#query');
 const section = document.querySelector('#section');
@@ -11,6 +11,8 @@ const issue = document.querySelector('.index-issue');
 const clear = document.querySelector('#clear-query');
 const reset = document.querySelector('#reset');
 const empty = document.querySelector('.empty');
+const correction = empty.querySelector('.correction');
+const suggestion = correction.querySelector('button');
 const list = document.querySelector('.results');
 const filters = document.querySelectorAll('[data-section]');
 const records = [...list.children].map((row, index) => {
@@ -128,10 +130,12 @@ function render() {
   order.options[1].hidden = !searching;
 
   const matches = [];
+  const eligible = [];
   for (const record of records) {
     if (onlySaved && !saved.has(record.key)) continue;
     if (section.value && record.section !== section.value) continue;
     if (!fitsDuration(record.minutes, duration.value)) continue;
+    eligible.push(record);
     const match = matchArticle(record, terms);
     if (match) matches.push({ record, ...match });
   }
@@ -169,8 +173,12 @@ function render() {
   empty.hidden = pending || Boolean(visible.length);
   const shelfEmpty = onlySaved && !records.some(r => saved.has(r.key));
   empty.querySelector('h2').textContent = shelfEmpty ? '收藏夹还是空的' : '没找到匹配的文章';
-  empty.querySelector('p').textContent = shelfEmpty ? '点文章旁的书签，即可在这里找到它。' : '可以少用一个关键词，或换个常用术语。';
-  empty.querySelector('.queries').hidden = shelfEmpty;
+  const alternative = !empty.hidden && searching ? suggestTag(query.value, eligible.flatMap(r => r.tagNames)) : '';
+  correction.hidden = !alternative;
+  suggestion.textContent = alternative;
+  empty.querySelector('p').textContent = shelfEmpty ? '点文章旁的书签，即可在这里找到它。' :
+    alternative ? '你想找的是这个词吗？' : '可以少用一个关键词，或换个常用术语。';
+  empty.querySelector('.queries:not(.correction)').hidden = shelfEmpty || Boolean(alternative);
   updateURL();
 }
 
@@ -189,6 +197,11 @@ for (const dropdown of [section, duration, order]) dropdown.addEventListener('ch
 for (const preset of document.querySelectorAll('[data-keyword]')) {
   preset.addEventListener('click', () => setQuery(preset.dataset.keyword));
 }
+suggestion.addEventListener('click', () => {
+  query.value = suggestion.textContent;
+  render();
+  query.focus();
+});
 favorites.addEventListener('click', () => { onlySaved = !onlySaved; render(); });
 document.addEventListener('shelfchange', () => { if (onlySaved) render(); });
 reset.addEventListener('click', () => setQuery(''));

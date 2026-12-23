@@ -85,6 +85,7 @@
   <div class="empty" hidden>
     <h2>没找到匹配的文章</h2>
     <p>可以少用一个关键词，或换个常用术语。</p>
+    <div class="queries correction" hidden><button type="button"></button></div>
     <div class="queries">
       {{- range slice "KV Cache" "投机解码" "RoPE" "量化" }}
       <button type="button" data-keyword="{{ . }}">{{ . }}</button>

@@ -98,6 +98,35 @@ export function matchPreview(record, terms, offset) {
   return { snippet, source: sources.join('　') };
 }
 
+// For a zero-result search only. Limit corrections to one edit (including
+// adjacent swaps) and never cross a model version or guess a short acronym.
+function oneEdit(a, b) {
+  if (a.length > b.length) return oneEdit(b, a);
+  if (b.length - a.length > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i + 1] === b[i] && a[i] === b[i + 1] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+export function suggestTag(query, tags) {
+  const compact = text => normalize(text).replace(/[-_ .]/g, '');
+  const typed = compact(query);
+  if (!/^[a-z][a-z0-9]{4,39}$/.test(typed)) return '';
+  const digits = typed.replace(/\D/g, '');
+  const candidates = new Map();
+  for (const tag of tags) {
+    for (const word of [tag, ...tag.split(/\s+/)]) {
+      const key = compact(word);
+      if (key === typed) return word;
+      if (!/^[a-z]{4,}/.test(key) || key.replace(/\D/g, '') !== digits) continue;
+      if (oneEdit(typed, key)) candidates.set(key, word);
+    }
+  }
+  return candidates.size === 1 ? candidates.values().next().value : '';
+}
+
 export function fitsDuration(minutes, duration) {
   if (duration === 'short') return minutes <= 5;
   if (duration === 'medium') return minutes > 5 && minutes <= 10;
