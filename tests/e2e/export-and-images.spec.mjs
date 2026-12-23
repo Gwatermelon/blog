@@ -107,10 +107,13 @@ test('Multi-token Prediction images load without waiting for scrolling', async (
   await expect(images).toHaveCount(9);
   await expect.poll(async () => images.evaluateAll(items => items.every(image => image.complete && image.naturalWidth > 0))).toBe(true);
   const states = await images.evaluateAll(items => items.map(image => ({
+    alt: image.alt.trim(),
     loading: image.loading,
     currentSrc: image.currentSrc,
     naturalWidth: image.naturalWidth
   })));
+  expect(states.every(image => image.alt && !/\.(?:png|jpe?g|webp)$/i.test(image.alt))).toBe(true);
+  expect(new Set(states.map(image => image.alt)).size).toBe(states.length);
   expect(states.every(image => image.loading === 'eager')).toBe(true);
   expect(states.every(image => image.currentSrc.length > 0 && image.naturalWidth > 0)).toBe(true);
 });

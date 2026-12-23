@@ -35,7 +35,7 @@ MEDUSA 的核心思想是通过在原有 LLM 的最后隐层之上添加多个�
 
 下面是Medua论文的一个代表图片
 
-![image\.png](medusa-architecture.png)
+![原模型的 LM Head 和三个 Medusa 头共享最后一层隐状态。各自的候选词组合成多条续写，验证后保留 It is difficult。](medusa-architecture.png)
 
 下面解释这个图片的含义
 
@@ -71,7 +71,7 @@ MEDUSA 的核心思想是通过在原有 LLM 的最后隐层之上添加多个�
 
 Medusa 将多个 Head 预测出的候选词，通过笛卡尔积组合成一个多层级的树状结构。下图是Medusa文章的原图，左半部分就是一颗放到的树，树的根节点是当前的 Prompt, 第一层的孩子节点是第一个head预测topk的词，在这个图中k为2, 第二层孩子节点是第二个head预测出的top3的词
 
-![image\.png](medusa-tree-attention-mask.png)
+![左侧候选树里 It 和 I 各有三个子节点。右侧掩码中，每个节点只看自己和同一路径上的祖先，不能看相邻分支。](medusa-tree-attention-mask.png)
 
 右侧矩阵将左侧树结构中的所有节点展平排开。矩阵中打勾的格子代表允许该 Query 词去“看”该 Key 词；空白的格子则代表被 Mask掉，无法看到。
 
@@ -99,7 +99,7 @@ Medusa 将多个 Head 预测出的候选词，通过笛卡尔积组合成一个�
 
 当包含众多猜测的候选树被一次性输入模型进行前向传播时，原始的 lm\_head 负责计算出树中每一个节点在真实语境下的真实概率分布来决定接受还是拒绝这些猜测。由于这里用的是拒绝采样，拒绝时可以获得clean token。具体可见原文明确使用的拒绝采样。Medusa对拒绝采样有一点修改，基于温度，在本文中不详细介绍了。
 
-![image\.png](medusa-rejection-sampling.png)
+![Medusa 论文区分了两种验证规则。拒绝采样保持原分布，典型接受则用阈值筛选候选。](medusa-rejection-sampling.png)
 
 
 
@@ -113,13 +113,13 @@ Meta团队于202404 发表的论文Better \& Faster Large Language Models via Mu
 
 该团队发现在预训练阶段引入多 Token 预测，会使额外的预测头的准确率远超对已有模型进行简单微调并外挂预测头的做法。
 
-![v2\-4aea782880d9c422ed6e7abbc4f067dc\_1440w\.png](meta-mtp-architecture.png)
+![共享主干接四个预测头。同一个输入位置分别监督往后第一、第二、第三和第四个 token。](meta-mtp-architecture.png)
 
 与Medusa的思路相同，所有的预测头共享模型主干。这些输出头并行工作，预测对应的未来token。
 
 这样的结构经过实验发现会使得模型推理时有更好的推理结果。 并且多头的存在天然构成了投机的预测效果。达成推理又好又快的效果。像上面这个图其实是一种MTP\-3的结构原始。我们可以通过看这个更细粒度图对比
 
-![image\.png](meta-mtp-comparison.png)
+![训练时，左侧的 MTP 每个位置有四个预测目标，右侧只有一个。下排展示推理时两者都只用第一个头的情况。](meta-mtp-comparison.png)
 
 为什么多token预测可以提高模型的样本效率？
 
@@ -139,11 +139,11 @@ DeepSeek\-V3 借鉴了 [Meta FAIR](https://zhida.zhihu.com/search?content_id=262
 
 
 
-![v2\-a3fd775a52053a8ec00a1a9a488d1d69\_1440w\.png](deepseek-v3-mtp-architecture.png)
+![DeepSeek-V3 的主模型和两个示意 MTP 模块串联。它们共享嵌入层和输出头，每一层都把预测目标再向后移一位。](deepseek-v3-mtp-architecture.png)
 
 再看一个实际推理的参考图加深理解
 
-![v2\-8c84c2707701c25dd9987f1996418c3c\_1440w\.jpg](deepseek-v3-mtp-flow.jpg)
+![训练时，第一个 MTP 模块接收主干隐状态和真实的第二个 token，经归一化、拼接与投影后预测第三个 token。下一模块沿用同一流程。](deepseek-v3-mtp-flow.jpg)
 
 DeepSeek V3中强调，MTP的设计主要是为了训练过程能加速收敛，更充分的使用训练样本。所以针对推理阶段只是简单介绍了一段。
 
@@ -155,7 +155,7 @@ DeepSeek V3推理可以有两种方法：
 
 V3的技术报告明确表示 V3 开启MTP时第二个token的接受率可以到85\-90%。TPS可以实现1\.8倍加速。 
 
-![image\.png](deepseek-v3-mtp-evaluation.png)
+![DeepSeek-V3 报告在其评测中，第二个 token 的接受率为 85% 至 90%，每秒生成的 token 数达到原来的 1.8 倍。](deepseek-v3-mtp-evaluation.png)
 
 ## MTP的使用
 
@@ -239,7 +239,7 @@ DeepSeek\-V3 在报告中明确指出其因果链设计与投机解码算法 EAG
 
 也就是说 MTP 模块不再自己重新检索整个 KV Cache，而是直接复用主干网络选出的 Top\-$k$ 索引，使长文本下的投机草稿生成开销进一步大幅下降。
 
-![image\.png](qwen38-flash-next-architecture.png)
+![Qwen3.8-Flash-Next 的主干交替使用三层 GDN 和一层 QSA。顶端接 MTP 模块，多个投机步复用 QSA 索引。](qwen38-flash-next-architecture.png)
 
 
 
