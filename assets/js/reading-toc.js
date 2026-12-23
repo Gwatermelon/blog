@@ -10,15 +10,40 @@ import { headingLabel } from './heading-label.js';
 
     // Let keyboard users scroll wide tables and code without adding a tab stop
     // to every block. Leave author-supplied tab order alone.
-    const blocks = [...content.querySelectorAll(':is(table, pre > code):not([tabindex])')];
+    const blocks = [...content.querySelectorAll('table, pre > code')];
+    const focusable = new Set(blocks.filter(block => !block.hasAttribute('tabindex')));
+    const overflowSide = block => {
+      const width = block.clientWidth;
+      const limit = block.scrollWidth - width;
+      if (!width || limit <= 2) return;
+      const x = block.scrollLeft;
+      return x <= 1 ? 'right' : x >= limit - 1 ? 'left' : 'both';
+    };
+    const updateEdges = (block, side) => {
+      if (block.dataset.overflow === side) return;
+      if (side) block.dataset.overflow = side;
+      else block.removeAttribute('data-overflow');
+      if (!focusable.has(block)) return;
+      if (side) block.tabIndex = 0;
+      else block.removeAttribute('tabindex');
+    };
     const updateScrollTargets = () => {
-      for (const block of blocks) {
-        if (block.scrollWidth > block.clientWidth + 1) block.tabIndex = 0;
-        else block.removeAttribute('tabindex');
-      }
+      // Read all widths before modifying the DOM on a formula-heavy page.
+      const sides = blocks.map(overflowSide);
+      blocks.forEach((block, i) => updateEdges(block, sides[i]));
     };
     updateScrollTargets();
-    if ('ResizeObserver' in window && blocks.length) {
+    content.addEventListener('scroll', event => {
+      if (event.target.hasAttribute('data-overflow')) updateEdges(event.target, overflowSide(event.target));
+    }, { capture: true, passive: true });
+    // MathJax inserts its containers after the article HTML and manages its
+    // own tab stops. Only mark the sides that still have hidden content.
+    window.MathJax?.startup?.promise?.then(async () => {
+      await document.fonts.ready;
+      blocks.push(...content.querySelectorAll('mjx-container'));
+      updateScrollTargets();
+    }, () => {});
+    if ('ResizeObserver' in window) {
       new ResizeObserver(updateScrollTargets).observe(content);
     }
 

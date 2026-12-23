@@ -20,3 +20,17 @@
     padding-block: .2em;
   }
 }
+
+/* Some mobile browsers only show the scrollbar after the first swipe. */
+@media screen {
+  .post-content [data-overflow] {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start),
+      black calc(100% - var(--fade-end)), transparent);
+    scrollbar-width: thin;
+  }
+  .post-content :is([data-overflow="left"], [data-overflow="both"]) { --fade-start: 20px; }
+  .post-content :is([data-overflow="right"], [data-overflow="both"]) { --fade-end: 20px; }
+  .post-content [data-overflow]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}

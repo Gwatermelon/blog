@@ -45,3 +45,14 @@ test('wide numbered and inline equations scroll locally on a narrow screen', asy
     expect(falseScrollers, slug).toBe(0);
   }
 });
+
+test('the overflow cue follows the visible portion of a wide formula', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/ai-fundamentals/multi-head-latent-attention/');
+  const equation = page.locator('mjx-container[display][data-overflow]').first();
+  await expect(equation).toHaveAttribute('data-overflow', 'right');
+  await equation.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await expect(equation).toHaveAttribute('data-overflow', 'left');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.post-content mjx-container[data-overflow]')).toHaveCount(0);
+});
