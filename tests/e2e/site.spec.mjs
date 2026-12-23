@@ -36,9 +36,11 @@ test('AWQ formulas are rendered without breaking the article layout', async ({ p
   expect(hasHorizontalOverflow).toBe(false);
 });
 
-test('Article pages expose a valid Word download', async ({ page }) => {
+test('Article pages export Word with formulas even when external CDNs are unavailable', async ({ page }) => {
   const articlePath = '/model-inference/model-parallelism-deployment/';
+  await page.route('https://**', route => route.abort());
   await page.goto(articlePath);
+  await expect(page.locator('script[src$="/tex-chtml.js"]')).toHaveAttribute('src', /^\/vendor\/mathjax@/);
 
   const downloadButton = page.getByRole('button', { name: '下载 Word 文档' });
   await expect(downloadButton).toBeVisible();

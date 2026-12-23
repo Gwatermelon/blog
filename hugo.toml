@@ -134,3 +134,12 @@ hasCJKLanguage = true
   disableXML = true
   minifyOutput = true
 
+# Keep MathJax's relative paths for fonts, TeX extensions and Word export.
+[[module.mounts]]
+  source = "static"
+  target = "static"
+[[module.mounts]]
+  source = "node_modules/mathjax"
+  target = "static/vendor/mathjax@3.2.2"
+  files = ["LICENSE", "es5/tex-chtml.js", "es5/{input,output,ui,a11y,sre}/**"]
+
