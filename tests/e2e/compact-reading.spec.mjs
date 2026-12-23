@@ -50,6 +50,8 @@ test('the return-to-top link stays out of the article column on a phone', async 
     await page.setViewportSize({ width, height: 844 });
     const text = await page.locator('.post-content').boundingBox();
     const button = await link.boundingBox();
+    expect(text.width).toBeGreaterThanOrEqual(Math.min(332, width - 58));
+    expect(button.width).toBeGreaterThanOrEqual(24);
     expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
     expect(button.x + button.width).toBeLessThanOrEqual(width);
   }
