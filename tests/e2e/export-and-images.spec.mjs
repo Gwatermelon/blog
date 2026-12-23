@@ -139,3 +139,43 @@ test('Word reports unavailable math instead of silently exporting incomplete con
   await expect(page.locator('[data-docx-download-status]')).toContainText('公式尚未加载完成');
   await expect(page.locator('[data-docx-download]')).toBeEnabled();
 });
+
+test('Word preserves the numbered MLA equations without changing the on-page labels', async ({ page }) => {
+  await page.goto('/ai-fundamentals/multi-head-latent-attention/');
+  await page.evaluate(() => window.MathJax.startup.promise);
+  const formulas = page.locator('.post-content mjx-container[jax="CHTML"]');
+  const count = await formulas.count();
+  const labels = page.locator('.post-content [id^="mjx-eqn:"]');
+  const before = await labels.evaluateAll(list => list.map(el => el.id));
+  expect(before).toHaveLength(9);
+  const { files } = await downloadDocx(page);
+  const { drawings } = await inspectDocx(page, files);
+  expect(drawings.filter(d => d.name.startsWith('公式：'))).toHaveLength(count);
+  const tagged = drawings.filter(d => d.name.includes('\\tag{'));
+  expect(tagged.map(d => d.name.match(/\\tag\{(\d+)\}/)[1])).toEqual(['9', '10', '11', '14', '15', '16', '17', '18', '19']);
+  for (const d of tagged) {
+    const png = files.get(d.target);
+    expect(png.toString('ascii', 1, 4)).toBe('PNG');
+    expect(png.readUInt32BE(16)).toBeGreaterThan(100);
+    expect(png.readUInt32BE(20)).toBeGreaterThan(10);
+  }
+  await expect(formulas).toHaveCount(count);
+  expect(await labels.evaluateAll(list => list.map(el => el.id))).toEqual(before);
+});
+
+test('Word reports a failed original image, then retries with every illustration in reading order', async ({ page }) => {
+  await page.goto('/model-inference/multi-token-prediction/');
+  const expected = await page.locator('.post-content img').evaluateAll(imgs => imgs.map(img => img.alt));
+  const button = page.locator('[data-docx-download]');
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await page.route('**/medusa-tree-attention-mask.png', route => route.fulfill({ status: 503 }), { times: 1 });
+  await button.click();
+  await expect(page.locator('[data-docx-download-status]')).toContainText('HTTP 503');
+  await expect(button).toBeEnabled();
+  expect(downloads).toBe(0);
+  const { files } = await downloadDocx(page);
+  const { drawings } = await inspectDocx(page, files);
+  expect(drawings.filter(d => !d.name.startsWith('公式：')).map(d => d.name)).toEqual(expected);
+  expect(downloads).toBe(1);
+});

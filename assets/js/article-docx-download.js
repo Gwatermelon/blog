@@ -43,8 +43,13 @@ import { prepareMath } from './docx-math.js';
 
     const builder = new DocxBuilder(title);
     builder.mathRuns = await prepareMath(content, (media) => builder.addDrawing(media));
-    for (const image of content.querySelectorAll('img')) {
-      builder.imageRuns.set(image, await builder.imageRun(image));
+    const images = [...content.querySelectorAll('img')];
+    // Limit decoded bitmaps in memory and assign relationship IDs in document order.
+    const batchSize = 3;
+    for (let i = 0; i < images.length; i += batchSize) {
+      const batch = images.slice(i, i + batchSize);
+      const media = await Promise.all(batch.map(image => builder.loadImage(image)));
+      batch.forEach((image, j) => builder.imageRuns.set(image, builder.addDrawing(media[j])));
     }
     builder.addTitle(title);
     if (description) builder.addSubtitle(description);
@@ -171,7 +176,7 @@ import { prepareMath } from './docx-math.js';
       if (rows.length > 0) this.body.push(table(rows));
     }
 
-    async imageRun(image) {
+    async loadImage(image) {
       try {
         // The original source retains full resolution even when srcset chose a small variant.
         const sourceUrl = new URL(image.src, location.href);
@@ -185,7 +190,7 @@ import { prepareMath } from './docx-math.js';
         const bitmap = await createImageBitmap(blob);
         const { width, height } = bitmap;
         bitmap.close();
-        return this.addDrawing({ data: new Uint8Array(await blob.arrayBuffer()), contentType, width, height, name: image.alt || '文章图片' });
+        return { data: new Uint8Array(await blob.arrayBuffer()), contentType, width, height, name: image.alt || '文章图片' };
       } catch (error) {
         throw new Error(`图片「${image.alt || image.getAttribute('src')}」未能导出：${error.message}`);
       }

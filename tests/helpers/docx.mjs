@@ -4,14 +4,14 @@ import { expect } from '@playwright/test';
 
 export async function downloadDocx(page) {
   const pending = page.waitForEvent('download');
+  // The click clears any previous failure. Only watch for this attempt's error.
+  await page.locator('[data-docx-download]').click();
   // Surface the page's actionable export error instead of only a download timeout.
   const exportError = page.locator('[data-docx-download-status]').filter({ hasText: '生成失败' })
     .waitFor({ state: 'visible' }).then(async () => {
       throw new Error(await page.locator('[data-docx-download-status]').textContent());
     });
-  const result = Promise.race([pending, exportError]);
-  await page.locator('[data-docx-download]').click();
-  const download = await result;
+  const download = await Promise.race([pending, exportError]);
   const bytes = fs.readFileSync(await download.path());
   const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   expect(end).toBeGreaterThan(0);
