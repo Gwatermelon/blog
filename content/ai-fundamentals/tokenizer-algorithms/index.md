@@ -7,6 +7,7 @@ description: "系统梳理 Tokenizer 的处理流水线，以及词级、字符�
 summary: "Tokenizer 不只是切词：它要在词表大小、序列长度、开放词汇与多语言覆盖之间权衡。本文用例子和一份可运行的 BPE 实现讲清主流算法。"
 tags: ["AI 基础", "LLM", "Tokenizer", "BPE", "WordPiece", "Unigram"]
 categories: ["AI 基础原理"]
+math: true
 ShowToc: true
 TocOpen: true
 ---
@@ -245,11 +246,11 @@ playing → ["play", "##ing"]
 
 Unigram 与 BPE 的生长方向相反：它先构造一个较大的候选子词集合，再逐步删除对语料似然贡献较小的 token。
 
-在简化的 Unigram 模型中，一种切分 (x = (x_1, \ldots, x_n)) 的概率为：
+在简化的 Unigram 模型中，一种切分 $x = (x_1, \ldots, x_n)$ 的概率为：
 
-\[
+$$
 P(x) = \prod_{i=1}^{n} P(x_i)
-\]
+$$
 
 同一个字符串可能存在多条切分路径：
 

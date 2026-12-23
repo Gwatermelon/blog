@@ -176,7 +176,7 @@ $$
 2. 用 Softmax 把相关性转换为权重；
 3. 用这些权重加权汇总 Value。
 
-## 为什么要除以 $\sqrt{d_k}$
+## 为什么要除以 $\sqrt{d_k}$ {#为什么要除以-sqrtd_k}
 
 实际使用的 Attention 分数不是简单的 $q_i^{\mathsf T}k_j$，而是：
 

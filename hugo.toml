@@ -81,6 +81,7 @@ hasCJKLanguage = true
     enable = true
     [markup.goldmark.extensions.passthrough.delimiters]
       block = [['$$', '$$']]
+      inline = [['$', '$']]
   [markup.goldmark.renderer]
     unsafe = false
 
