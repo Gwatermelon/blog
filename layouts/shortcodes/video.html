@@ -1,5 +1,17 @@
-{{- $src := .Get "src" -}}
-{{- with .Page.Resources.Get $src }}{{ $src = .RelPermalink }}{{ end -}}
-<video controls preload="metadata" playsinline style="width: 100%; height: auto;">
+{{- $file := .Get "src" -}}
+{{- $src := $file -}}
+{{- $poster := false -}}
+{{- with .Page.Resources.Get $file -}}
+  {{- $src = .RelPermalink -}}
+  {{- $stem := strings.TrimSuffix (path.Ext $file) $file -}}
+  {{- $poster = $.Page.Resources.Get (printf "%s-poster.png" $stem) -}}
+{{- end -}}
+<video controls playsinline loading="lazy" style="width: 100%; height: auto;"
+  {{- with $poster }} preload="none" poster="{{ .RelPermalink }}" width="{{ .Width }}" height="{{ .Height }}"
+  {{- else }} preload="metadata"{{ end }}
+  {{- with .Get "label" }} aria-label="{{ . }}"{{ end }}>
   <source src="{{ $src }}" type="video/mp4">
 </video>
+{{- with .Get "link" }}
+<p><a href="{{ $src }}">{{ . }}</a></p>
+{{- end }}

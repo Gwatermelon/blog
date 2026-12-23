@@ -263,9 +263,11 @@ if (publicDir) {
       if (/(?:<p>\s*\$\$|\$\$\s*<\/p>)/.test(html)) addIssue(`${relative} contains an unprocessed display math delimiter`);
       if (html.includes('blog-shf.pages.dev')) addIssue(`${relative} contains the legacy pages.dev domain`);
 
-      const referencedUrls = [...html.matchAll(/(?:href|src)=(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)]
+      // Validate media posters too. JS properties like originalHref are not attributes.
+      const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script\s*>/gi, '$1</script>');
+      const referencedUrls = [...markup.matchAll(/\s(?:href|src|poster)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)]
         .map(match => match[1] || match[2] || match[3]);
-      for (const match of html.matchAll(/\bsrcset=(?:"([^"]+)"|'([^']+)')/gi)) {
+      for (const match of markup.matchAll(/\ssrcset=(?:"([^"]+)"|'([^']+)')/gi)) {
         const srcset = match[1] || match[2];
         if (!srcset.includes('data:')) referencedUrls.push(...srcset.split(',').map(candidate => candidate.trim().split(/\s+/)[0]));
       }

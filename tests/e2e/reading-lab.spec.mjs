@@ -320,6 +320,17 @@ test('Word from a preview keeps the canonical URL and excludes code controls', a
   expect(drawings.filter(image => image.name.startsWith('公式：'))).toHaveLength(3);
 });
 
+test('downloaded references use the published article and original video URLs in both views', async ({ page }) => {
+  for (const prefix of ['', '/lab/read']) {
+    await page.goto(prefix + '/model-inference/speculative-decoding/');
+    const { files } = await downloadDocx(page);
+    const links = files.get('word/_rels/document.xml.rels').toString();
+    expect(links).toContain('https://zhangge.dev/model-inference/multi-token-prediction/');
+    expect(links).toContain('https://zhangge.dev/model-inference/speculative-decoding/speculative-decoding-demo.mp4');
+    expect(links).not.toMatch(/127\.0\.0\.1|\.pages\.dev|\/lab\/read\//);
+  }
+});
+
 test('templates expose the article list, route links and text without JavaScript', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   try {

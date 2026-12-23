@@ -119,6 +119,41 @@ test('Word reserves space for formulas in mHC and keeps its row and column spans
   }
 });
 
+test('the demo keeps its aspect ratio, defers the MP4 and supports seeking', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('.mp4')) requests.push(request.url());
+  });
+  await page.goto('/model-inference/speculative-decoding/');
+  const video = page.locator('.post-content video').first();
+  await video.scrollIntoViewIfNeeded();
+  await expect(video).toHaveAttribute('preload', 'none');
+  const info = await video.evaluate(async el => {
+    const frame = new Image();
+    frame.src = el.poster;
+    await frame.decode();
+    return {
+      natural: [frame.naturalWidth, frame.naturalHeight],
+      size: [el.width, el.height],
+      src: el.querySelector('source').src
+    };
+  });
+  expect(info.size).toEqual(info.natural);
+  expect(requests).toEqual([]);
+  const head = await page.request.head(info.src);
+  expect(head.headers()['content-type']).toBe('video/mp4');
+  const size = Number(head.headers()['content-length']);
+  expect(size).toBeGreaterThan(8);
+  const first = await page.request.get(info.src, { headers: { Range: 'bytes=0-7' } });
+  expect(first.status()).toBe(206);
+  expect(first.headers()['content-range']).toBe('bytes 0-7/' + size);
+  expect((await first.body()).subarray(4).toString()).toBe('ftyp');
+  const last = await page.request.get(info.src, { headers: { Range: 'bytes=-5' } });
+  expect((await last.body()).length).toBe(5);
+  const invalid = await page.request.get(info.src, { headers: { Range: 'bytes=' + size + '-' } });
+  expect(invalid.status()).toBe(416);
+});
+
 test('article images reserve space and offer working responsive variants', async ({ page }) => {
   await page.goto('/model-inference/speculative-decoding/');
   const images = await page.locator('.post-content img').evaluateAll(images => images.map(image => ({

@@ -43,10 +43,33 @@ const server = http.createServer((request, response) => {
     return;
   }
 
-  response.writeHead(200, {
-    'Content-Type': mimeTypes.get(path.extname(filePath).toLowerCase()) || 'application/octet-stream',
+  const size = fs.statSync(filePath).size;
+  const extension = path.extname(filePath).toLowerCase();
+  const headers = {
+    'Content-Type': mimeTypes.get(extension) || 'application/octet-stream',
+    'Content-Length': size,
     'Cache-Control': 'no-store'
-  });
+  };
+  if (extension === '.mp4') {
+    // Browsers probe the header and seek with single, inclusive byte ranges.
+    headers['Accept-Ranges'] = 'bytes';
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '');
+    if (request.method === 'GET' && range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+      if (start > end || start >= size) {
+        response.writeHead(416, { 'Content-Range': `bytes */${size}` }).end();
+        return;
+      }
+      headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+      headers['Content-Length'] = end - start + 1;
+      response.writeHead(206, headers);
+      fs.createReadStream(filePath, { start, end }).pipe(response);
+      return;
+    }
+  }
+  response.writeHead(200, headers);
+  if (request.method === 'HEAD') return response.end();
   fs.createReadStream(filePath).pipe(response);
 });
 

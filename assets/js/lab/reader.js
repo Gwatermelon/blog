@@ -31,6 +31,7 @@ for (const link of body.querySelectorAll('a[href]')) {
   const url = new URL(link.href);
   if (url.origin !== location.origin && url.origin !== siteOrigin) continue;
   if (/^\/(ai-fundamentals|posts|papers|model-inference|math|leetcode)\/[^/]+\/$/.test(url.pathname)) {
+    link.dataset.originalHref = link.getAttribute('href');
     link.href = '/lab/read' + url.pathname + url.search + url.hash;
   }
 }

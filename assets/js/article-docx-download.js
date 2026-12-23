@@ -41,7 +41,8 @@ import { prepareMath } from './docx-math.js';
     const content = document.querySelector('.post-content');
     if (!content) throw new Error('Article content not found');
 
-    const builder = new DocxBuilder(title);
+    const source = document.querySelector('link[rel="canonical"]')?.href || location.href.split('#')[0];
+    const builder = new DocxBuilder(title, source);
     builder.mathRuns = await prepareMath(content, (media) => builder.addDrawing(media));
     const images = [...content.querySelectorAll('img')];
     // Limit decoded bitmaps in memory and assign relationship IDs in document order.
@@ -53,7 +54,6 @@ import { prepareMath } from './docx-math.js';
     }
     builder.addTitle(title);
     if (description) builder.addSubtitle(description);
-    const source = document.querySelector('link[rel="canonical"]')?.href || location.href.split('#')[0];
     builder.addMeta(`来源：${source}`);
     builder.addSpacing();
     for (const child of [...content.children]) await builder.addBlock(child);
@@ -67,8 +67,9 @@ import { prepareMath } from './docx-math.js';
   }
 
   class DocxBuilder {
-    constructor(title) {
+    constructor(title, source) {
       this.title = title;
+      this.source = source;
       this.body = [];
       this.relationships = [];
       this.media = [];
@@ -262,11 +263,11 @@ import { prepareMath } from './docx-math.js';
             continue;
           }
           const text = cleanText(node.textContent || '');
-          const href = node.getAttribute('href');
+          const href = node.dataset.originalHref || node.getAttribute('href');
           if (text && href && !href.startsWith('#')) {
             result.push(hyperlink(text, this.addRelationship(
               'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
-              new URL(href, location.href).href,
+              new URL(href, this.source).href,
               'External'
             )));
           } else if (text) {
