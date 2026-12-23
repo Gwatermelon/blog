@@ -102,7 +102,8 @@ function mountTree(figure) {
   for (const node of nodes) {
     const row = document.createElement('button');
     row.type = 'button';
-    row.setAttribute('aria-label', '第 ' + node.id + ' 行，' + (node.word === "'" ? '撇号' : node.word));
+    const spoken = label(node) + (node.word === "'" ? '（撇号）' : '');
+    row.setAttribute('aria-label', spoken + '，可见列 ' + node.visible.join('、'));
     const name = document.createElement('span');
     name.textContent = label(node);
     row.append(name);

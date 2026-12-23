@@ -9,6 +9,9 @@ test('Medusa separates the two is nodes in both reading layouts', async ({ page 
     const mask = page.locator('[data-example="tree"]');
     const rows = mask.getByRole('button');
     await expect(rows).toHaveCount(8);
+    await expect(rows.nth(2)).toHaveAccessibleName('3 is，可见列 1、3');
+    await expect(rows.nth(3)).toHaveAccessibleName("4 '（撇号），可见列 1、4");
+    await expect(rows.nth(5)).toHaveAccessibleName('6 is，可见列 2、6');
     await expect(mask.locator('[data-path-label]')).toHaveText('前缀 → 1 It → 3 is');
     await rows.nth(5).click();
     await expect(rows.nth(5)).toHaveAttribute('aria-pressed', 'true');
