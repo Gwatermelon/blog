@@ -81,6 +81,44 @@ test('Word keeps inline, table and display formulas and restarts independent lis
   expect(document).toMatch(/<w:tbl>[\s\S]*<w:drawing>/);
 });
 
+test('Word reserves space for formulas in mHC and keeps its row and column spans', async ({ page }) => {
+  await page.goto('/ai-fundamentals/manifold-constrained-hyper-connections/');
+  await page.evaluate(() => window.MathJax.startup.promise);
+  const original = await page.locator('.post-content table mjx-container').count();
+  expect(original).toBe(32);
+  const { document } = await downloadDocx(page);
+  expect(document).toContain('<w:pStyle w:val="Heading2"/><w:keepNext/><w:keepLines/>');
+  const tables = await page.evaluate(text => {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    const all = (parent, name) => [...parent.getElementsByTagName('w:' + name)];
+    const attr = (parent, name) => Number(all(parent, name)[0].getAttribute('w:w'));
+    return all(doc, 'tbl').map(table => {
+      const grid = all(table, 'gridCol').map(col => Number(col.getAttribute('w:w')));
+      const widths = all(table, 'tr').map(row =>
+        all(row, 'tc').reduce((sum, cell) => sum + attr(cell, 'tcW'), 0));
+      const cells = all(table, 'tc');
+      return {
+        grid, widths, total: attr(table, 'tblW'),
+        vertical: all(table, 'vMerge').map(m => m.getAttribute('w:val')),
+        spans: all(table, 'gridSpan').map(span => span.getAttribute('w:val')),
+        drawings: all(table, 'drawing').length,
+        fits: cells.every(cell => [...cell.getElementsByTagName('wp:extent')]
+          .every(extent => Number(extent.getAttribute('cx')) <= (attr(cell, 'tcW') - 180) * 635))
+      };
+    });
+  }, document);
+  expect(tables.map(t => t.grid.length)).toEqual([4, 6]);
+  expect(tables[0].vertical).toEqual(['restart', 'continue', 'restart', ...Array(5).fill('continue')]);
+  expect(tables[1].spans).toEqual(['3']);
+  expect(tables.reduce((n, t) => n + t.drawings, 0)).toBe(original);
+  for (const table of tables) {
+    expect(table.total).toBe(10080);
+    expect(table.grid.reduce((a, b) => a + b)).toBe(table.total);
+    expect(table.widths.every(w => w === table.total)).toBe(true);
+    expect(table.fits).toBe(true);
+  }
+});
+
 test('article images reserve space and offer working responsive variants', async ({ page }) => {
   await page.goto('/model-inference/speculative-decoding/');
   const images = await page.locator('.post-content img').evaluateAll(images => images.map(image => ({

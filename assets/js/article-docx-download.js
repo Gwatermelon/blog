@@ -146,7 +146,8 @@ import { prepareMath } from './docx-math.js';
 
     async addParagraph(element) {
       const runs = this.inlineRuns([...element.childNodes]);
-      if (runs.length > 0) this.body.push(paragraph(runs));
+      const spacingBefore = this.body.at(-1)?.startsWith('<w:tbl>') ? 140 : 0;
+      if (runs.length > 0) this.body.push(paragraph(runs, { spacingBefore }));
     }
 
     async addList(element, level) {
@@ -168,12 +169,29 @@ import { prepareMath } from './docx-math.js';
     }
 
     addTable(element) {
-      const rows = [...element.querySelectorAll('tr')].map((row) => (
-        [...row.children]
-          .filter((cell) => ['td', 'th'].includes(cell.tagName.toLowerCase()))
-          .map((cell) => ({ runs: this.inlineRuns([...cell.childNodes], { bold: cell.tagName === 'TH' }), header: cell.tagName === 'TH' }))
-      )).filter((row) => row.length > 0);
-      if (rows.length > 0) this.body.push(table(rows));
+      const source = [...element.rows];
+      const rows = source.map(row => ({ header: row.parentElement.tagName === 'THEAD', cells: [] }));
+      for (const [i, row] of source.entries()) {
+        const slots = rows[i].cells;
+        let column = 0;
+        for (const cell of row.cells) {
+          // A vertical merge needs a continuation in each subsequent Word row.
+          while (slots[column]) column += slots[column].span;
+          const span = cell.colSpan;
+          const header = cell.tagName === 'TH';
+          const runs = this.inlineRuns([...cell.childNodes], { bold: header });
+          const text = cell.textContent.trim();
+          const end = Math.min(rows.length, i + (cell.rowSpan || rows.length));
+          slots[column] = { column, span, runs, header, text, merge: end > i + 1 ? 'restart' : '' };
+          for (let next = i + 1; next < end && source[next].parentElement === row.parentElement; next++) {
+            rows[next].cells[column] = { column, span, runs: [], header, text: '', merge: 'continue' };
+          }
+          column += span;
+        }
+      }
+      const filled = rows.filter(row => row.cells.length);
+      for (const row of filled) row.cells = row.cells.filter(Boolean);
+      if (filled.length) this.body.push(table(filled));
     }
 
     async loadImage(image) {
@@ -210,7 +228,7 @@ import { prepareMath } from './docx-math.js';
       }
 
       this.media.push({ name: `word/media/${fileName}`, contentType, data });
-      return drawing({ relId, docPrId: this.nextDrawingId++, name, widthEmu, heightEmu, position });
+      return { relId, docPrId: this.nextDrawingId++, name, widthEmu, heightEmu, position };
     }
 
     inlineRuns(nodes, style = {}) {
@@ -301,11 +319,14 @@ import { prepareMath } from './docx-math.js';
 
   function paragraph(runs, options = {}) {
     const style = options.style ? `<w:pStyle w:val="${escapeXml(options.style)}"/>` : '';
-    const spacing = `<w:spacing w:before="${options.spacingBefore ?? 0}" w:after="${options.spacingAfter ?? 160}" w:line="360" w:lineRule="auto"/>`;
+    // Let heading styles supply spacing and keep a heading with the next paragraph.
+    const spacing = options.style?.startsWith('Heading') ? '<w:keepNext/><w:keepLines/>' :
+      `<w:spacing w:before="${options.spacingBefore ?? 0}" w:after="${options.spacingAfter ?? 160}" w:line="360" w:lineRule="auto"/>`;
     const numbering = options.numId
       ? `<w:numPr><w:ilvl w:val="${Math.min(options.level ?? 0, 8)}"/><w:numId w:val="${options.numId}"/></w:numPr>`
       : '';
-    return `<w:p><w:pPr>${style}${numbering}${spacing}</w:pPr>${runs.join('')}</w:p>`;
+    const content = runs.map(item => typeof item === 'string' ? item : drawing(item, options.maxWidth)).join('');
+    return `<w:p><w:pPr>${style}${numbering}${spacing}</w:pPr>${content}</w:p>`;
   }
 
   function run(text, options = {}) {
@@ -332,14 +353,67 @@ import { prepareMath } from './docx-math.js';
     return `<w:hyperlink r:id="${relId}" w:history="1">${run(text, { color: '2868D8', underline: true })}</w:hyperlink>`;
   }
 
-  function drawing({ relId, docPrId, name, widthEmu, heightEmu, position }) {
+  function drawing({ relId, docPrId, name, widthEmu, heightEmu, position }, maxWidth) {
+    if (maxWidth && widthEmu > maxWidth) {
+      const scale = maxWidth / widthEmu;
+      heightEmu = Math.max(1, Math.round(heightEmu * scale));
+      position = Math.round(position * scale);
+      widthEmu = maxWidth;
+    }
     const safeName = escapeXml(name);
     return `<w:r><w:rPr><w:position w:val="${position}"/></w:rPr><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${widthEmu}" cy="${heightEmu}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${docPrId}" name="${safeName}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${docPrId}" name="${safeName}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${widthEmu}" cy="${heightEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   }
 
+  // Word uses twentieths of a point for table widths and EMUs for drawings.
+  const textWidth = 12240 - 2 * 1080;
+  const emuPerTwip = 635;
+  const cellInset = 2 * 90 + 100; // horizontal padding plus room for borders
+
   function table(rows) {
-    const rowXml = rows.map((row) => `<w:tr>${row.map((cell) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/><w:tcMar><w:top w:w="100" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar><w:shd w:val="clear" w:color="auto" w:fill="${cell.header ? 'EDF1F7' : 'FFFFFF'}"/></w:tcPr>${paragraph(cell.runs, { spacingAfter: 80 })}</w:tc>`).join('')}</w:tr>`).join('');
-    return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders><w:top w:val="single" w:sz="6" w:color="DFE5EF"/><w:left w:val="single" w:sz="6" w:color="DFE5EF"/><w:bottom w:val="single" w:sz="6" w:color="DFE5EF"/><w:right w:val="single" w:sz="6" w:color="DFE5EF"/><w:insideH w:val="single" w:sz="6" w:color="DFE5EF"/><w:insideV w:val="single" w:sz="6" w:color="DFE5EF"/></w:tblBorders></w:tblPr>${rowXml}</w:tbl>`;
+    // With an automatic zero-width cell some importers silently drop its drawings.
+    // Reserve space for the widest formula in each column before sharing the rest.
+    const count = Math.max(...rows.map(row => row.cells.reduce((n, cell) => n + cell.span, 0)));
+    const minimum = Array(count).fill(960);
+    const weight = Array(count).fill(4);
+    for (const row of rows) {
+      for (const { column, span, runs, text } of row.cells) {
+        if (span !== 1) continue;
+        // Count CJK text at roughly twice the width of Latin text. A long identifier
+        // may wrap, but ordinary words such as “Activations” should stay together.
+        const length = text.replace(/[^\x00-\xff]/g, 'xx').length;
+        weight[column] = Math.max(weight[column], Math.min(36, length));
+        for (const word of text.match(/[a-zA-Z0-9]+/g) || []) {
+          minimum[column] = Math.max(minimum[column], Math.min(13, word.length) * 118 + cellInset);
+        }
+        for (const run of runs) {
+          if (run.widthEmu) minimum[column] = Math.max(minimum[column], Math.ceil(run.widthEmu / emuPerTwip) + cellInset);
+        }
+      }
+    }
+    const sum = values => values.reduce((a, b) => a + b, 0);
+    const required = sum(minimum);
+    const totalWeight = sum(weight);
+    const widths = minimum.map((width, i) => Math.floor(required > textWidth
+      ? textWidth * width / required
+      : width + (textWidth - required) * weight[i] / totalWeight));
+    widths[count - 1] += textWidth - sum(widths);
+    const grid = widths.map(w => `<w:gridCol w:w="${w}"/>`).join('');
+    const rowXml = rows.map(row => {
+      const cells = row.cells.map(({ column, span, merge, header, runs }) => {
+        const width = sum(widths.slice(column, column + span));
+        const horizontal = span > 1 ? `<w:gridSpan w:val="${span}"/>` : '';
+        const vertical = merge ? `<w:vMerge w:val="${merge}"/>` : '';
+        const fill = header ? 'EDF1F7' : 'FFFFFF';
+        const content = paragraph(runs, { spacingAfter: 40, maxWidth: Math.max(1, width - cellInset) * emuPerTwip });
+        return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${horizontal}${vertical}<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/></w:tcPr>${content}</w:tc>`;
+      }).join('');
+      return `<w:tr><w:trPr><w:cantSplit/>${row.header ? '<w:tblHeader/>' : ''}</w:trPr>${cells}</w:tr>`;
+    }).join('');
+    const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+      .map(edge => `<w:${edge} w:val="single" w:sz="6" w:color="DFE5EF"/>`).join('');
+    const padding = ['top', 'left', 'bottom', 'right']
+      .map(edge => `<w:${edge} w:w="90" w:type="dxa"/>`).join('');
+    return `<w:tbl><w:tblPr><w:tblW w:w="${textWidth}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar>${padding}</w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rowXml}</w:tbl>`;
   }
 
   function documentXml(body) {
