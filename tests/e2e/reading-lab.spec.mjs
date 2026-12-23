@@ -280,6 +280,34 @@ test('article illustrations can be enlarged with the keyboard and dismissed with
   await expect(source).toBeFocused();
 });
 
+test('browse the MTP figures with their captions, keeping arrow keys for panning when zoomed', async ({ page }) => {
+  await page.goto(reader + '/model-inference/multi-token-prediction/');
+  const images = page.locator('.post-content img');
+  const source = images.first();
+  await source.focus();
+  await source.press('Space');
+  const dialog = page.getByRole('dialog');
+  const count = dialog.locator('[data-counter]');
+  await expect(count).toHaveText('1 / 9');
+  await page.keyboard.press('ArrowLeft');
+  await expect(count).toHaveText('9 / 9');
+  await expect(dialog.locator('.image-caption')).toHaveText(await images.last().getAttribute('alt'));
+  await dialog.getByRole('button', { name: '下一张插图' }).click();
+  await expect(count).toHaveText('1 / 9');
+  await dialog.locator('[data-zoom]').click();
+  await expect(dialog.locator('.image-pane')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(count).toHaveText('1 / 9');
+  await dialog.locator('[data-zoom]').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(count).toHaveText('2 / 9');
+  await expect(dialog.locator('img')).toHaveAttribute('alt', /候选树/);
+  await expect(dialog.locator('.image-caption')).toHaveText(await images.nth(1).getAttribute('alt'));
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+  await expect(source).toBeFocused();
+});
+
 test('Word from a preview keeps the canonical URL and excludes code controls', async ({ page }) => {
   const path = '/model-inference/model-parallelism-deployment/';
   await page.goto(reader + path + '?path=serving');

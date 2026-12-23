@@ -78,10 +78,13 @@
 {{- if $post.Resources.ByType "image" }}
 <dialog id="image-view" aria-label="查看文章插图">
   <div class="image-actions">
-    <span></span>
+    <button type="button" class="tool" data-prev aria-label="上一张插图">{{ partial "lab/icon.html" "next" }}</button>
+    <span data-counter></span>
+    <button type="button" class="tool" data-next aria-label="下一张插图">{{ partial "lab/icon.html" "next" }}</button>
     <button type="button" data-zoom>原始大小</button>
     <button type="button" class="tool" data-close aria-label="关闭图片">{{ partial "lab/icon.html" "close" }}</button>
   </div>
-  <div class="image-pane" tabindex="0"></div>
+  <div class="image-pane" role="region" aria-label="插图区域" tabindex="0"></div>
+  <p class="image-caption" role="status" aria-atomic="true"></p>
 </dialog>
 {{- end }}

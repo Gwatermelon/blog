@@ -129,32 +129,68 @@ document.addEventListener('visibilitychange', () => {
 
 const viewer = document.querySelector('#image-view');
 if (viewer && typeof viewer.showModal === 'function') {
+  const images = [...body.querySelectorAll('img')].filter(img => !img.closest('a'));
   const pane = viewer.querySelector('.image-pane');
   const zoom = viewer.querySelector('[data-zoom]');
   const close = viewer.querySelector('[data-close]');
+  const counter = viewer.querySelector('[data-counter]');
+  const caption = viewer.querySelector('.image-caption');
+  const prev = viewer.querySelector('[data-prev]');
+  const next = viewer.querySelector('[data-next]');
+  prev.hidden = next.hidden = images.length < 2;
+  let index = 0;
   function setZoom(full) {
     pane.classList.toggle('natural', full);
     zoom.textContent = full ? '适应窗口' : '原始大小';
     pane.scrollTo(0, 0);
   }
-  zoom.addEventListener('click', () => setZoom(!pane.classList.contains('natural')));
+  function showImage(position) {
+    index = (position + images.length) % images.length;
+    const img = images[index];
+    const image = new Image();
+    image.alt = img.alt;
+    image.onerror = () => {
+      if (image.parentElement !== pane) return;
+      if (img.complete && img.naturalWidth && img.currentSrc !== image.src) {
+        image.src = img.currentSrc;
+        caption.textContent = '原图加载失败，当前显示预览图。' + img.alt;
+      } else {
+        image.remove();
+        caption.textContent = '插图加载失败。' + img.alt;
+      }
+    };
+    image.src = img.src;
+    pane.replaceChildren(image);
+    counter.textContent = (index + 1) + ' / ' + images.length;
+    caption.textContent = img.alt;
+    caption.scrollTop = 0;
+    setZoom(false);
+  }
+  prev.addEventListener('click', () => showImage(index - 1));
+  next.addEventListener('click', () => showImage(index + 1));
+  viewer.addEventListener('keydown', event => {
+    // At native resolution the arrow keys pan the illustration instead.
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
+        images.length < 2 || pane.classList.contains('natural')) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    showImage(index + (event.key === 'ArrowLeft' ? -1 : 1));
+  });
+  zoom.addEventListener('click', () => {
+    setZoom(!pane.classList.contains('natural'));
+    if (pane.classList.contains('natural')) pane.focus({ preventScroll: true });
+  });
   pane.addEventListener('click', () => setZoom(!pane.classList.contains('natural')));
   close.addEventListener('click', () => viewer.close());
   viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
-  viewer.addEventListener('close', () => pane.replaceChildren());
-  for (const img of body.querySelectorAll('img')) {
-    if (img.closest('a')) continue;
+  viewer.addEventListener('close', () => { if (!viewer.open) pane.replaceChildren(); });
+  for (const [position, img] of images.entries()) {
     img.tabIndex = 0;
     img.setAttribute('role', 'button');
     img.setAttribute('aria-haspopup', 'dialog');
     img.setAttribute('aria-label', '放大图片 ' + img.alt);
     const open = () => {
-      const image = new Image();
-      image.src = img.src;
-      image.alt = img.alt;
-      pane.replaceChildren(image);
-      viewer.querySelector('.image-actions span').textContent = img.alt;
-      setZoom(false);
+      showImage(position);
       viewer.showModal();
       close.focus();
     };
