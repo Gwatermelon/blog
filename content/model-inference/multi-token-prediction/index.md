@@ -4,7 +4,7 @@ date: 2026-10-19
 lastmod: 2026-12-24T02:48:35+08:00
 draft: false
 description: "从 Medusa 的 8 个树节点和 6 条候选路径出发，对照 Meta 的并行预测头与 DeepSeek-V3 的串行 MTP，区分训练目标、草稿长度和每轮实际产出。"
-summary: "预测四个 token，一轮就能写下四个吗？先读懂一张树形注意力掩码，再看 Meta 与 DeepSeek-V3 怎样让模型多猜一步。"
+summary: "MTP 一次预测四个 token，一轮就能写下四个吗？先读懂 Medusa 的树形注意力掩码，再看 Meta 与 DeepSeek-V3 怎样让模型多猜一步。"
 tags: ["模型推理", "MTP", "Multi-token Prediction", "投机解码", "Medusa", "DeepSeek-V3"]
 categories: ["模型推理"]
 math: true

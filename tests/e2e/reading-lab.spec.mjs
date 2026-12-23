@@ -50,6 +50,21 @@ test('classic links stay on the review deployment without changing canonical URL
   await expect(page.locator('.post-content')).toBeVisible();
 });
 
+test('the revised articles stay easy to find by acronym and Chinese topic', async ({ page }) => {
+  for (const [term, slug] of [
+    ['MTP', 'multi-token-prediction'],
+    ['投机解码', 'speculative-decoding'],
+    ['投机 解码', 'speculative-decoding']
+  ]) {
+    const query = '?q=' + encodeURIComponent(term);
+    const path = '/model-inference/' + slug + '/';
+    await page.goto('/search/' + query);
+    await expect(page.locator('#searchResults a').first()).toHaveAttribute('href', new URL(path, page.url()).href);
+    await page.goto('/lab/catalog/' + query);
+    await expect(page.locator('.results li:visible').first()).toHaveAttribute('data-key', path);
+  }
+});
+
 test('journal updates both single-layer estimates and persists the theme', async ({ page }) => {
   await page.goto('/lab/journal/');
   await expect(page.locator('.cache-field circle')).toHaveCount(512);

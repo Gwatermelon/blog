@@ -34,7 +34,9 @@ test('the title outranks tags, summary and repeated body references', () => {
   const terms = termsFor('RoPE');
   const cases = [
     { title: 'rope' }, { title: 'rope 旋转位置编码' }, { title: '详解 rope' },
-    { tags: ['rope'] }, { tags: ['about rope'] }, { summary: '了解 rope' }, { body: 'rope '.repeat(100) }
+    { tags: ['rope'], summary: '了解 rope' }, { tags: ['rope'] },
+    { tags: ['about rope'], summary: '了解 rope' }, { tags: ['about rope'] },
+    { summary: '了解 rope' }, { body: 'rope '.repeat(100) }
   ];
   const scores = cases.map(values => matchArticle(entry(values), terms).score);
   for (let i = 1; i < scores.length; i++) assert.ok(scores[i-1] > scores[i]);

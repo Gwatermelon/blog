@@ -29,7 +29,9 @@ export function matchArticle(record, terms) {
     if (record.title === term) score += 150;
     else if (titleAt === 0) score += 110;
     else if (titleAt > 0) score += 85;
-    else if (tag) score += tag;
+    // Within a shared tag, rank an article that explains it in the summary
+    // above a more recent article that only refers to it in passing.
+    else if (tag) score += tag + (summary ? 5 : 0);
     else if (summary) score += 20;
     else if (locate(record.body, term) < 0) return null;
     else score += 5;

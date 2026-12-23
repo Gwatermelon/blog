@@ -4,7 +4,7 @@ date: 2026-08-31
 lastmod: 2026-12-24T02:08:05+08:00
 draft: false
 description: "草稿被拒绝后，为什么直接让大模型重采会把 40% 变成 52%？从两个 token 的例子推导残差分布，再看 vLLM 的实现和加速条件。"
-summary: "目标模型选 A 的概率是 40%。让小模型先猜，被拒绝时再问大模型，A 却占到了 52%。多出的 12 个百分点从哪来？"
+summary: "投机解码时，目标模型选 A 的概率是 40%。让小模型先猜，被拒绝时再问大模型，A 却占到了 52%。多出的 12 个百分点从哪来？"
 tags: ["模型推理", "LLM Inference", "Speculative Decoding", "投机解码", "拒绝采样"]
 categories: ["模型推理"]
 math: true
