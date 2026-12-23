@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionRow, allocateSlots, binarySampling } from '../../assets/js/worked-example-math.js';
+import { attentionRow, allocateSlots, binarySampling, medusaNodes } from '../../assets/js/worked-example-math.js';
+
+test('each Medusa row sees just its own branch, even when both branches end in the same word', () => {
+  const tree = medusaNodes();
+  assert.deepEqual(tree.map(node => node.visible), [[1], [2], [1, 3], [1, 4], [1, 5], [2, 6], [2, 7], [2, 8]]);
+  assert.equal(tree[2].word, tree[5].word);
+  assert.equal(tree.filter(node => node.visible.length === 2).length, 6);
+});
 
 test('the accepted and recovered masses reproduce the target for every binary distribution on a 1% grid', () => {
   for (let p = 0; p <= 100; p++) {

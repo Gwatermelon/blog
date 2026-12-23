@@ -1,4 +1,4 @@
-import { allocateSlots, attentionRow, binarySampling } from './worked-example-math.js';
+import { allocateSlots, attentionRow, binarySampling, medusaNodes } from './worked-example-math.js';
 
 const decimal = n => Number(n.toFixed(3));
 const pair = values => '(' + values.map(decimal).join(', ') + ')';
@@ -75,7 +75,54 @@ function drawSampling(figure, value) {
     '直接接受 A 的概率为 ' + percent(acceptedA) + '，总拒绝率为 ' + percent(rejected) + '。' + reason;
 }
 
+function mountTree(figure) {
+  const group = figure.querySelector('.tree-mask');
+  const nodes = medusaNodes();
+  const label = node => node.id + ' ' + node.word;
+  const head = document.createElement('div');
+  head.setAttribute('aria-hidden', 'true');
+  for (const item of ['行 / 列', ...nodes.map(node => node.id)]) {
+    const span = document.createElement('span');
+    span.textContent = item;
+    head.append(span);
+  }
+  group.append(head);
+  function select(node) {
+    const path = node.visible.map(i => label(nodes[i - 1]));
+    const columns = node.visible.join('、');
+    for (const item of nodes) {
+      head.children[item.id].classList.toggle('in-path', node.visible.includes(item.id));
+      group.children[item.id].setAttribute('aria-pressed', String(item === node));
+    }
+    figure.querySelector('[data-path-label]').textContent = ['前缀', ...path].join(' → ');
+    const other = nodes[node.visible[0] === 1 ? 1 : 0];
+    figure.querySelector('[data-note]').textContent = '第 ' + node.id + ' 行只读第 ' + columns +
+      ' 列。第 ' + other.id + ' 列的 ' + other.word + ' 属于另一条分支。';
+  }
+  for (const node of nodes) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.setAttribute('aria-label', '第 ' + node.id + ' 行，' + (node.word === "'" ? '撇号' : node.word));
+    const name = document.createElement('span');
+    name.textContent = label(node);
+    row.append(name);
+    for (const column of nodes) {
+      const cell = document.createElement('i');
+      if (node.visible.includes(column.id)) cell.className = 'in-path';
+      row.append(cell);
+    }
+    row.addEventListener('click', () => select(node));
+    group.append(row);
+  }
+  select(nodes[2]);
+}
+
 for (const figure of document.querySelectorAll('[data-example]')) {
+  if (figure.dataset.example === 'tree') {
+    mountTree(figure);
+    figure.hidden = false;
+    continue;
+  }
   const slider = figure.querySelector('input[type="range"]');
   function render() {
     if (slider) {

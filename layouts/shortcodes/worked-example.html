@@ -22,6 +22,14 @@
     <div><span>直接相加的输出</span><b data-naive></b></div>
   </div>
   <div class="worked-note" data-note></div>
+  {{- else if eq $kind "tree" }}
+  <figcaption>两个 is，能看到的词一样吗？</figcaption>
+  <div class="worked-note">点选矩阵的一行，试试第 3 行和第 6 行。勾表示可见，图中省略了共同前缀。</div>
+  <div class="tree-mask" role="group" aria-label="树形注意力掩码，选择查询节点"></div>
+  <div class="tree-reading" role="status" aria-atomic="true">
+    <b data-path-label></b>
+    <span data-note></span>
+  </div>
   {{- else if eq $kind "sampling" }}
   <figcaption>哪种采样能保住 40%？</figcaption>
   <label class="draft-slider">

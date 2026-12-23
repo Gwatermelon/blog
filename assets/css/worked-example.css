@@ -46,6 +46,36 @@
 .worked-metrics b[data-naive] { color: var(--demo-ink); }
 .worked-metrics b[data-dropped] { color: var(--demo-warm); }
 .worked-note { margin-top: 13px; color: var(--demo-muted); font-size: 14px; text-wrap: pretty; }
+.tree-mask {
+  margin-top: 14px; background: var(--demo-sheet); color: var(--demo-muted);
+  border: 1px solid var(--demo-line); border-radius: 8px; font: 14px/1 var(--demo-type);
+}
+.tree-mask > * {
+  display: grid; grid-template-columns: minmax(54px, 1.7fr) repeat(8, minmax(0, 1fr));
+  align-items: center; text-align: center; padding: 0 5px; min-height: 32px;
+}
+.tree-mask button {
+  width: 100%; min-height: 40px; background: transparent; color: inherit; font: inherit;
+  border: 0; border-top: 1px solid var(--demo-line); cursor: pointer;
+}
+.tree-mask button span { white-space: pre; text-align: left; padding-left: 5px; }
+.tree-mask i { font-style: normal; }
+.tree-mask i::before { content: '·'; }
+.tree-mask .in-path { font-weight: bold; color: var(--demo-main); }
+.tree-mask > div .in-path { text-decoration: underline; text-underline-offset: 4px; }
+.tree-mask i.in-path::before { content: '✓'; font-size: 17px; font-family: system-ui, sans-serif; }
+.tree-mask button:last-child { border-radius: 0 0 7px 7px; }
+.tree-mask button:hover { background: var(--demo-bg); }
+.tree-mask button[aria-pressed="true"] { color: var(--demo-sheet); background: var(--demo-main); font-weight: bold; }
+.tree-mask button[aria-pressed="true"] .in-path { color: inherit; }
+.tree-mask button:focus-visible { outline: 2px solid var(--demo-warm); outline-offset: 2px; position: relative; }
+.tree-reading { margin-top: 14px; color: var(--demo-muted); font-size: 14px; }
+.tree-reading b { display: block; margin-bottom: 4px; font: 650 16px/1.5 var(--demo-type); color: var(--demo-main); }
+@container (max-width: 320px) {
+  .tree-mask { font-size: 13px; }
+  .tree-mask > * { padding: 0 2px; }
+  .tree-reading b { font-size: 14px; }
+}
 .slot-chart { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; margin: 20px 0 12px; min-height: 144px; }
 .slot-head { text-align: center; align-self: center; color: var(--demo-muted); font-size: 13px; }
 .slot-box { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; align-content: center; min-height: 52px; padding: 6px 4px; border-radius: 6px; background: var(--demo-sheet); }

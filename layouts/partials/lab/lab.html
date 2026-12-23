@@ -57,5 +57,17 @@
     </div>
   </section>
   {{- end }}
+  {{- with site.GetPage "/model-inference/multi-token-prediction" }}
+  <section class="classic">
+    <div>
+      <h2>MTP · 从一张图读懂树形注意力</h2>
+      <p>8 个节点为什么只有 6 条完整路径？点选掩码的第 3 行和第 6 行，看看两个 is 各自能看到谁。</p>
+    </div>
+    <div class="classic-links">
+      <a href="{{ (.OutputFormats.Get "reader").RelPermalink }}#树形注意力机制" class="text-link">查看树形掩码 {{ partial "lab/icon.html" "arrow" }}</a>
+      <a href="{{ .Permalink }}#树形注意力机制" class="text-link">对照旧图解 {{ partial "lab/icon.html" "out" }}</a>
+    </div>
+  </section>
+  {{- end }}
   <p class="local-note">草稿预览 · 收藏、阅读进度和显示偏好仅保存在当前浏览器。</p>
 </div>

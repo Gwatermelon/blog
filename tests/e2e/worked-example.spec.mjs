@@ -2,6 +2,26 @@ import { expect, test } from '@playwright/test';
 
 const article = '/model-inference/speculative-decoding/';
 
+test('Medusa separates the two is nodes in both reading layouts', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  for (const prefix of ['', '/lab/read']) {
+    await page.goto(prefix + '/model-inference/multi-token-prediction/#树形注意力机制');
+    const mask = page.locator('[data-example="tree"]');
+    const rows = mask.getByRole('button');
+    await expect(rows).toHaveCount(8);
+    await expect(mask.locator('[data-path-label]')).toHaveText('前缀 → 1 It → 3 is');
+    await rows.nth(5).click();
+    await expect(rows.nth(5)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(2)).toHaveAttribute('aria-pressed', 'false');
+    await expect(mask.locator('[data-path-label]')).toHaveText('前缀 → 2 I → 6 is');
+    await expect(mask.locator('[data-note]')).toContainText('第 6 行只读第 2、6 列');
+    await rows.first().press('Enter');
+    await expect(mask.locator('[data-path-label]')).toHaveText('前缀 → 1 It');
+    await expect(mask.locator('button[aria-pressed=true] i.in-path')).toHaveCount(1);
+    expect(await mask.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
 test('rejection sampling preserves the target across draft distributions and at the endpoints', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   for (const prefix of ['', '/lab/read']) {

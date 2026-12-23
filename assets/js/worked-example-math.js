@@ -12,8 +12,18 @@ export function binarySampling(draftA, targetA = 40) {
   };
 }
 
-// Each model mirrors the numbers in its companion article. The attention
-// example takes exponentials as input to keep every weight easy to check.
+// Rows and columns are 1-based. Zero denotes the shared prefix, omitted in the mask.
+export function medusaNodes() {
+  const parents = [0, 0, 1, 1, 1, 2, 2, 2];
+  return ['It', 'I', 'is', "'", 'the', 'is', "'", 'the'].map((word, index) => {
+    const id = index + 1;
+    const visible = [];
+    for (let i = id; i; i = parents[i - 1]) visible.unshift(i);
+    return { id, word, visible };
+  });
+}
+
+// The attention example takes exponentials as input to keep every weight easy to check.
 export function attentionRow(third) {
   const weights = [1, 2, third, 1];
   const values = [[2, 0], [0, 2], [4, 2], [2, 4]];
