@@ -1,3 +1,17 @@
+// All masses are in percentage points. Never divide by a zero rejection
+// probability (p = q), including at the endpoints of the slider.
+export function binarySampling(draftA, targetA = 40) {
+  const acceptedA = Math.min(targetA, draftA);
+  const acceptedB = Math.min(100 - targetA, 100 - draftA);
+  const rejected = 100 - acceptedA - acceptedB;
+  const recoveredA = Math.max(0, targetA - draftA);
+  return {
+    acceptedA, acceptedB, rejected, recoveredA,
+    correctedA: acceptedA + recoveredA,
+    naiveA: acceptedA + rejected * targetA / 100
+  };
+}
+
 // Each model mirrors the numbers in its companion article. The attention
 // example takes exponentials as input to keep every weight easy to check.
 export function attentionRow(third) {

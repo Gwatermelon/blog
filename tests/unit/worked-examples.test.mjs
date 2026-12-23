@@ -1,6 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionRow, allocateSlots } from '../../assets/js/worked-example-math.js';
+import { attentionRow, allocateSlots, binarySampling } from '../../assets/js/worked-example-math.js';
+
+test('the accepted and recovered masses reproduce the target for every binary distribution on a 1% grid', () => {
+  for (let p = 0; p <= 100; p++) {
+    for (let q = 0; q <= 100; q++) {
+      const b = binarySampling(q, p);
+      assert.equal(b.correctedA, p);
+      assert.equal(b.acceptedB + b.rejected - b.recoveredA, 100 - p);
+      assert.equal(b.rejected, Math.abs(p - q));
+      assert.equal(b.naiveA === p, p === q || p === 0 || p === 100);
+    }
+  }
+  assert.equal(binarySampling(70).naiveA, 52);
+  assert.equal(binarySampling(20).naiveA, 28);
+});
 
 test('the block calculation matches the full row for all controls, including equal block maxima', () => {
   for (const t of [1, 2, 4, 8, 16]) {

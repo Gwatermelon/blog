@@ -1,10 +1,10 @@
 ---
 title: "从零理解 Speculative Decoding：原理、拒绝采样与技术演进"
 date: 2026-08-31
-lastmod: 2026-08-31
+lastmod: 2026-12-24T02:08:05+08:00
 draft: false
-description: "本文将围绕该文章的技术原理，拒绝采样细节进行展开介绍，并引出一些投机推理的技术演进路线和使用。"
-summary: "最经典的投机解码技术来源于google 2023年提出的 Fast Inference from Transformers via Speculative Decoding。"
+description: "草稿被拒绝后，为什么直接让大模型重采会把 40% 变成 52%？从两个 token 的例子推导残差分布，再看 vLLM 的实现和加速条件。"
+summary: "目标模型选 A 的概率是 40%。让小模型先猜，被拒绝时再问大模型，A 却占到了 52%。多出的 12 个百分点从哪来？"
 tags: ["模型推理", "LLM Inference", "Speculative Decoding", "投机解码", "拒绝采样"]
 categories: ["模型推理"]
 math: true
@@ -12,381 +12,179 @@ ShowToc: true
 TocOpen: true
 ---
 
-{{< video src="speculative-decoding-demo.mp4" >}}
+假设词表里只有 A 和 B。小模型很喜欢 A，十次里大约猜七次。大模型只想给 A 留四成概率。
 
-最经典的投机解码技术来源于google 2023年提出的 Fast Inference from Transformers via Speculative Decoding [https://arxiv.org/pdf/2211.17192](https://arxiv.org/pdf/2211.17192)
+我们可以拒绝一部分 A，把七成降到四成。接下来有个很容易写错的步骤。**既然已经拒绝了小模型的猜测，重新问一次大模型，总该是对的吧？**
 
-这篇文章确定了投机解码的基本理念，核心的拒绝采样机制。并开启了近3年狂热的投机推理技术演进浪潮。
+按这个办法，A 最后会占到 **52%**。我们把每一份概率都算出来，看看多出的 12 个百分点是哪一步加上去的。
 
-本文将围绕该文章的技术原理，拒绝采样细节进行展开介绍，并引出一些投机推理的技术演进路线和使用。
+## 为什么大模型每生成一个词都要等一次？ {#问题背景-模型decode为什么慢}
 
+输入“中国的首都是”，假设模型先输出“北京”，再输出句号。第二步要用到“北京”这个结果。普通自回归解码每推进一个 token，都得等上一步选出具体的 token。
 
+### 小批量解码时，时间花在哪？ {#自回归式推理与memory-bound的关系}
 
-## 问题背景-模型decode为什么慢
+![GPU 从显存读取权重、激活和 KV Cache](memory-bound.png)
 
-自回归式推理决定了模型decode阶段很慢。
+如果一个批次里只有一个请求，模型每层的权重读进来，只用来算这一个位置。对于大到放不进片上缓存的模型，反复搬运权重就可能占掉很多时间。上下文变长后，读取 [KV Cache](/ai-fundamentals/multi-head-latent-attention/) 的代价也会增加。
 
+一次读进来的权重，能不能顺手算几个位置？麻烦在于，后面几个位置的输入还没生成。
 
+## 先写一段草稿，再一次验证 {#speculative-decoding-核心理念}
 
-我们常用的普通的大模型是自回归式的推理来生成token。 所谓自回归式的，就是下一个 token 必须等上一个 token 确定之后才能生成。 这种生成称为自回归解码-Autoregressive Decoding
+[Leviathan 等人在 ICML 2023 发表的论文](https://proceedings.mlr.press/v202/leviathan23a.html)给出了一个做法。让便宜的草稿模型（Draft）连续猜几个 token，再把这段猜测交给目标模型（Target）做一次并行验证。
 
-假设输入：中国的首都是
+![草稿模型依次生成 Several、famous、songs、are，目标模型并行计算各个前缀之后的分布](draft-and-verification.jpg)
 
-大模型首先计算下一个 token 的概率分布：
+借用图里的句子。草稿写下 `Several famous songs are`。此时每个位置所需的前缀都齐了，目标模型可以在一次前向中算出多个条件分布。第一个位置只看起始符，第四个位置能看到 `Several famous songs`。因果掩码保证它看不到要验证的 `are`。
 
-根据概率采样，大概率采样出北京。 然后当前字段为中国的首都是北京
+**模型可以并行算分布，我们仍要按顺序决定保留哪段前缀。**
 
-进一步需要计算下一个token的概率，假如下一个token是句号：。  得到 中国的首都是北京 。
+- 如果前三个词都通过，第四个词被拒绝，我们保留 `Several famous songs`，再补一个词。后面依赖 `are` 算出来的分布就不能接着用了。
+- 如果四个词全通过，还可以利用完整草稿之后的分布，多采一个词。图中给出的例子是 `composed`。
 
-整个生成过程实际上是    x1 → x2 → x3 → x4 → ...
+这两种情况都能让序列再往前走一步，采样时用的分布却不同。下面只讨论随机采样，先忽略结束符和长度上限。
 
-所以如果生成 100 个 token，通常就意味着需要经历大约 100 个串行 Decode Step
+![原论文的多轮解码示例，绿色表示接受的草稿，红色表示舍弃的部分，蓝色表示另行采样的词](speculative-sampling-example.png)
 
+## 拒绝以后，应该从哪里采样？ {#关于拒绝采样}
 
+### 先分清两个概率 {#如何判断草稿模型的token是否应该被目标模型接受}
 
-### 自回归式推理与memory bound的关系
+固定同一个前缀，用 $p$ 表示目标分布，用 $q$ 表示实际生成草稿的分布。两者都定义在同一套 token 上。若采样时调整了温度或截断了候选集合，就要用调整后的概率。
 
-Memory Bound 是指数据从显存搬到计算单元的速度，跟不上 GPU 做计算的速度
-
-也就是说，GPU 的计算单元本来还能继续算，但因为下一批权重、激活、KV Cache 还没有从 HBM 搬过来，只能等数据
-
-![显存 HBM 向 GPU 计算单元搬运权重、激活与 KV Cache](memory-bound.png)
-
-自回归式推理天然带来memory bound ，因为模型在prefill结束，进入decode阶段时，
-
-每生成 1 个 token，都要把几乎整套模型权重重新从 HBM 读一遍，但只做很少的一次计算。 （上述说的是在batch不大的场景下，即使是在大 batch场景下 batch 64，128,   投机解码也能一定程度上加速推理）
-
-## Speculative Decoding 核心理念
-
-
-
-每次为了生成一个 token 都读取大量权重很贵， 我们希望权重读取一次，但是一次处理多个 token来解决问题
-
-但问题是自回归式的推理使得未来token无法获取。
-
-为了解决上述问题 ， 经典的Speculative Decoding 引入一个计算开销远小于目标模型的 Draft Model，让它先连续生成多个候选 token再让大模型一次性检查这些猜测是否正确
-
-这个小模型通常叫做 Draft Model（草稿模型），真正负责保证最终输出分布正确的大模型叫 Target Model（目标模型）
-
-下图表达了这个理念
-
-![草稿模型串行生成候选 token，目标模型并行验证](draft-and-verification.jpg)
-
-由草稿模型基于&lt;s&gt; 快速自回归推理出四个token
-
-由目标大模型 并行验证这四个token是否通过。
-
-对于第一个token，其使用&lt;s&gt; 进行推理，得到Several
-
-同时对于第二个token 使用&lt;s&gt; 和来自草稿模型的Several 进行推理，得到famous
-
-同时对于第三个 token使用&lt;s&gt;和来自草稿模型的Several, famous 进行推理，得到songs
-
-
-
-没有投机推理之前，大模型只能根据&lt;s&gt;进行一步推理，而有投机推理以后，可以通过来自草稿模型的结果并行推理多步。  如果持续到推理验证出songs时，目标模型验证草稿模型的推理结果都是对的。而基于songs验证不应该出现are。 最后目标模型就会采纳 Serveal famous songs 这三个token的推理结果。因为草稿模型基于songs后推理的结果出错了，所以后续的结果将不再接受。
-
-
-
-我们可以再看一下来自Speculative decoding 原文的示例
-
-![Speculative Decoding 原文中的采样示例](speculative-sampling-example.png)
-
-在该示例中，绿色字体的token是被草稿模型推理，经过目标模型验证后的token
-
-红色字体的token是目标模型验证不通过的token
-
-蓝色字体是投机解码这套理论在目标模型验证不正确后，根据实际情况补充采样的token。
-
-## 关于拒绝采样
-
-在上述讨论中，我们应注意到，草稿模型的推理结果在经过模板大模型验证后，有可能被目标模型拒绝。
-
-在目标模型拒绝草稿模型的结果时会采取先拒绝，后采样的方式来采样出真正准确的token。这个动作称为拒绝采样。
-
-
-
-这里我们抽象分析一下为什么拒绝后还可以采样出一个新的token?（蓝色token作为准确的token，也可以称为bonus token, clean token）
-
-
-
-想一想目标模型验证草稿模型时，是基于前置token+草稿模型生成的token 这个结果进行验证
-
-基于前置token，目标模型可以自己decode出准确的token, 如果目标模型推理出的token和草稿模型生成的token不一致，当然可以拒绝掉草稿模型的token，但是目标模型推理的token也是我们实际想要的准确的token，因此每次目标模型进行验证，即使草稿模型的结果全被拒绝掉，也保底会有1个准确token的收益，这个收益经验证草稿模型结果失败时采样获取。
-
-
-
-但是尤其要注意的是，初次了解投机推理的同学会容易理解成，当发生拒绝采样时，我们直接使用目标模型推理的准确结果作为 bonus token 就可以了，这种想法是错误的！！！
-
-实际上，发生拒绝采样时，我们不能重新按照大模型完整的概率分布采样，因为其中一部分概率已经被 Draft 使用过了。我们只应该从“大模型还没有被 Draft 覆盖的那部分概率”中采样。这部分剩余概率归一化以后，就叫做残差概率分布。采样出的token作为bonus token来保证保底的decode 收益。 接下来我们会花一定篇幅解释原因，因为这是投机推理基本理念中最重要的部分。
-
-### 如何判断草稿模型的token是否应该被目标模型接受
-
-为了理解拒绝采样，我们应先讨论草稿模型的推理结果是如何经过目标模型的验证的。
-
-人们可能会想当然的认为，草稿模型推理出的token，和目标模型不一致，那就拒绝这个结果。反之一致则验证通过。
-
-
-
-但是我们要知道，目标模型decode时，往往不是取概率最高的token进行输出，它是基于自己整个网络层最后一层网络（lm head层） 对整个词表进行概率计算，获得一个整个词表的概率分布。然后基于这个概率进行采样，得到的decode结果。 也就是说在部署温度不为0时，模型的推理结果每次并不一致。回复的每个token都是基于前置token生成的概率分布的采样。
-
-
-
-假设 Draft Model 生成：Beijing
-
-我们觉得应该接受吗？  一种直觉的方案是： 看看目标大模型是不是也觉得 Beijing 概率很高。
-
-但马上出现一个问题：Beijing的概率多高算高？
-
-例如草稿模型认为 Beijing 有 0.8的概率选中  目标模型认为Beijing 有 0.5的概率选中。 此时我们应该拒绝草稿模型的推理结果还是通过它的结果？
-
-
-
-此时我们应意识到Speculative Decoding  并不是要求Draft model 找到 Target model的 Top-1的token。
-
-而是要求：Speculative Decoding 这套方法最终产生 token 的概率分布，必须和 Target Model 原本的概率分布完全一致。 此时无论我们如何采样，结果都和原本的目标模型概率分布保持一致。那么这就达成了无损的推理加速。
-
-所谓无损，是指基于Speculative Decoding采样得到的推理结果符合原本目标模型的概率分布。
-
-
-
-下面我们就具体以一个示例，来看看Speculative Decoding如何通过拒绝采样来实现无损推理概率分布
-
-### 拒绝采样示例
-
-假设词表里现在只有两个 token：A,B  由于只有两个token，所以无论是什么模型，这两个token的概率分布加一起为1
-
-假设Draft Model 的概率分布是：
-
-这里我们也可以记作   $q=(0.7,0.3)$
-
-
-
-Target Model 的概率分布是：
-
-这里记作$p=(0.4,0.6)$
-
-
-
-通过这两个概率分布我们可以看出，草稿模型过度偏好A
-
-如果 Draft 生成 A 以后，我们全部无条件接受，那么 A 最终出现的概率就会接近：70%
-
-而 Target 原本只希望：40% 显然不对。
-
-所以：Draft 提出的 token 不能全部无条件接受，我们必须有概率地拒绝一部分 Draft Token。实际采样的时候，自然分为两种场景，一种是接受Draft token的采样结果。 另一种是拒绝Draft token的采样结果，再重新采样。
-
-#### 接受Draft token的场景
-
-经典 Speculative Sampling 定义接受概率：
+草稿已经提出 $x$，我们以如下概率接受它。
 
 $$
-P(\operatorname{Accept}\mid x)=\min\left(1,\frac{p(x)}{q(x)}\right)
+\alpha(x)=\min\left(1,\frac{p(x)}{q(x)}\right)
 $$
 
-其中$p(x)$代表目标模型对于token x的概率 ， $q(x)$代表草稿模型对于token x的概率 。下面我们使用公式结合示例来讨论一下。
+这里的 $\alpha(x)$ 是**已经拿到这个提议后**的接受概率。要算一次尝试中“提出 $x$ 且接受了它”的概率，还得乘上草稿提出它的概率 $q(x)$。如果 $q(x)=0$，这个提议根本不会出现，也就不需要做除法。
 
+### 回到 A 和 B {#拒绝采样示例}
 
+固定前缀，想象我们把同一个位置独立试验一百次。表里是理论期望，实际采样次数会波动。
 
-对于token A， $q(A) = 0.7$ ,  $p(A) = 0.4$   因此接受的概率
+| 事件 | A | B |
+| --- | ---: | ---: |
+| 草稿提出 | 70 | 30 |
+| 目标需要 | 40 | 60 |
+| 直接接受 | 40 | 30 |
+| 还需补足 | 0 | 30 |
 
-$$
-P(\operatorname{Accept}\mid A)=\frac{0.4}{0.7}\approx 0.571
-$$
+#### 直接接受的 70 次 {#接受draft-token的场景}
 
-也就是说草稿模型有70%的概率采样出A,目标模型只有57.1%的概率会接受。 那么我们使用草稿模型采样出A，目标模型接受A这个结果的概率就是 0.7 × 0.571 = 0.4 刚好等于目标模型自己对A采样的概率
+草稿提出 A 时，接受概率是 $40/70=4/7$。七十次里平均留下四十次。草稿提出 B 时，$60/30=2$，接受概率最多是 1，所以三十次全都留下。
 
+到这一步，A 的四十次已经够了。B 还缺三十次。
 
+#### 被拒绝的 30 次 {#拒绝draft-token的场景}
 
-对于tokenB,  $q(B) = 0.3$ , $p(B) = 0.6$  此时 $p(B) / q(B) = 0.6 / 0.3 = 2$ 但是接受概率不能超过1， 所以我们直接取1 （这也是为什么公式里有$\min(1, xxx)$）
+三十次拒绝，正好对应 B 缺的三十次。**这个例子里，每次拒绝后都应该补 B。** 词表再大一些，可能有好几个 token 没分够。把每个 token 还缺的部分列出来，再按比例分配，这就是残差采样。
 
-也就是说只要草稿模型采样出B， 目标模型就可以接受。所以目标模型接受B这个结果的概率就是 0.3 乘 1 = 0.3
+#### 为什么重新问大模型会得到 52%？ {#反例-发生拒绝时直接用目标模型概率分布采样}
 
-
-
-此时我们发现，目标模型接受草稿模型的推理结果时，草稿模型的推理结果共有70%的概率可以直接被拿来作为答案（40%+30%）
-
-#### 拒绝Draft token的场景
-
-拒绝何时发生？拒绝发生在草稿模型提出A，并且目标模型不接受A时。 此时概率为$q(A)$ × （1- $P(Accept \mid A)$） = 0.7 乘 （1-0.4/0.7） = 0.3
-
-发生拒绝时，采样规则遵循一个残差分布采样。 经典 Speculative Sampling 使用：
-
-$$
-p_{\mathrm{residual}}(x)\propto\max(0,p(x)-q(x))
-$$
-
-完整写法是：
+保持刚才的接受规则，只把补采步骤换成从 $p$ 重采。三十次机会里，大模型又会给 A 分到 $30\times 0.4=12$ 次，给 B 分到十八次。
 
 $$
-p_{\mathrm{residual}}(x)=\frac{\max(0,p(x)-q(x))}{\sum_y\max(0,p(y)-q(y))}
+\begin{aligned}
+P(A)&=0.40+0.12=0.52\\
+P(B)&=0.30+0.18=0.48
+\end{aligned}
 $$
 
-其中分母表示 把整个词表里所有“Target 还缺的概率质量”加起来。
+把草稿提出 A 的概率再调低到 20% 试试。这次缺的是 A。按原分布重采只能把 A 补到 28%，方向反了，问题还在。
 
-它有两个作用：它等于这一轮的总体 Reject 概率；用它做除法，可以把剩余概率重新归一化，使总和变成 1。
+{{< worked-example "sampling" >}}
 
+#### 推广到整个词表 {#拒绝采样概率合理性证明}
 
-
-在我们的例子中
-
-对于A, $P(A) - q(A) = 0.4 - 0.7 = -0.3$ 。 所以取 $\max(0, -0.3) = 0$。 $0/0.3 = 0$
-
-对于B, $P(B) - q(B) = 0.6 - 0.3 = 0.3$  。 所以取 $\max(0, p - q) = (0,0.3)$ 。 $0.3 / 0.3 = 1$
-
-
-
-根据残差分布采样结果，发生拒绝时我们100%概率采样出 B 。 而发生拒绝的概率是30%，
-
-
-
-现在我们来看一下总概率。 在接受Draft token 的场景下，共有40%概率采样出A, 30%概率采样出B
-
-在拒绝Draft token的场景下，共有30%的概率采样出B。 因此对于A,B 在Speculative decoding下，采样概率分别是 A 40%, B 60%, 这个概率和 目标模型的原始分布概率一致。
-
-
-
-#### 反例-发生拒绝时直接用目标模型概率分布采样
-
-
-
-我们可以尝试一下一旦发生拒绝，不采用投机推理的残差概率分布采样，而是使用目标模型原始的概率分布直接采样结果。观察会发生什么。
-
-
-
-还是这个例子。
-
-Target：
-
-$p=(0.4,0.6)$
-
-
-
-接受Draft token 场景 对于A,B 采样概率 $(0.4,0.3)$
-
-
-
-拒绝概率为0.3 。  如果 拒绝后直接重新从目标模型的概率分布进行采样：
-
-$p=(0.4,0.6)$
-
-那么结果为  发生拒绝的概率 × $p=(0.4,0.6)$
-
-也就是$p(A) = 0.12$ $p(B)= 0.18$
-
-加上原本接受的$p(A)$概率0.4   和$p(B)$概率0.3
-
-
-
-总的$p(A)$ 概率为  0.4 + 0.12 =0.52
-
-总的$p(B)$ 概率为 0.3 + 0.18 =0.48
-
-
-
-$p(A) + p(B) = 1$ 但是这个概率分布已经偏离了原始的目标模型的概率分布了，也就是采样结果不再是无损的。
-
-
-
-#### 拒绝采样概率合理性证明
-
-google的文章在附录上做了详细的拒绝采样的残差概率分布设计上的合理性证明，证明了这样设计能够保证发生拒绝时，使用残差分布的概率进行采样能够保证和原始的目标模型的概率分布一致。
-
-**A. Appendix**
-
-**A.1. Correctness of Speculative Sampling**
-
-We will now show that, for any distributions $p(x)$ and $q(x)$, the tokens sampled via *speculative sampling* from $p(x)$ and $q(x)$ are distributed identically to those sampled from $p(x)$ alone. Let $\beta$ be the acceptance probability (Definition 3.1).
-
-Note that as
+对任意一个 token $x$，直接接受的概率记为 $a(x)$，目标还缺的概率记为 $r(x)$。只要 $q(x)>0$，就能把 $a(x)$ 写成草稿提出概率乘以条件接受概率。
 
 $$
-p'(x)=\operatorname{norm}(\max(0,p(x)-q(x)))=\frac{p(x)-\min(q(x),p(x))}{\sum_{x'}(p(x')-\min(q(x'),p(x')))}=\frac{p(x)-\min(q(x),p(x))}{1-\beta},
+a(x)=q(x)\,\alpha(x)
 $$
 
-the normalizing constant for the adjusted distribution $p'(x)$ is $1-\beta$, where the last equation follows immediately from Lemma 3.3 and Theorem 3.5.
-
-Now:
+代入接受规则，得到下面两个式子。它们在 $q(x)=0$ 时也成立。
 
 $$
-P(x=x')=P(\text{guess accepted},x=x')+P(\text{guess rejected},x=x')
+\begin{aligned}
+a(x)&=\min(p(x),q(x))\\
+r(x)&=p(x)-a(x)
+\end{aligned}
 $$
 
-Where:
+所有直接接受的概率相加，得到总接受率 $\beta$。把缺口相加，恰好等于总拒绝率。
 
 $$
-P(\text{guess accepted},x=x')=q(x')\min\left(1,\frac{p(x')}{q(x')}\right)=\min(q(x'),p(x'))
+\begin{aligned}
+\beta&=\sum_x a(x)\\
+\sum_x r(x)&=1-\beta
+\end{aligned}
 $$
 
-And:
+只要 $\beta<1$，把每个缺口除以总拒绝率，就得到拒绝后的条件分布。
 
 $$
-P(\text{guess rejected},x=x')=(1-\beta)p'(x')=p(x')-\min(q(x'),p(x'))
+p_{\mathrm{residual}}(x)=\frac{r(x)}{1-\beta}
 $$
 
-Overall:
+乘回发生拒绝的概率 $1-\beta$，第二条路径恰好贡献 $r(x)$。记最后输出的 token 为 $Y$，把两条路径相加。
 
 $$
-P(x=x')=\min(p(x'),q(x'))+p(x')-\min(p(x'),q(x'))=p(x').
+\begin{aligned}
+P(Y=x)&=a(x)+r(x)\\
+&=p(x)
+\end{aligned}
 $$
 
-As desired. □
+如果 $\beta=1$，每个提议都会通过，根本不需要归一化残差。所有草稿都通过后，**下一个位置**还没做过接受判断，可以直接从那个位置的目标分布采样。
 
-#### vllm中拒绝采样源码
+每次都在已经确认的前缀下得到正确的条件分布，依次相乘，整段序列的分布也就保持不变。两次随机运行仍可能生成不同的句子。完整推导见[原论文附录 A.1](https://proceedings.mlr.press/v202/leviathan23a/leviathan23a.pdf#page=11)。
 
-[https://github.com/vllm-project/vllm/blob/main/vllm/v1/sample/rejection_sampler.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/sample/rejection_sampler.py)
+#### 在 vLLM 里找到这两条路径 {#vllm中拒绝采样源码}
 
-下图红框就是在算拒绝采样时的残差概率分布
+看源码时可以从一次[采样调用](https://github.com/vllm-project/vllm/blob/53f6dd5c6f7725df4e5ac9441569860023100870/vllm/v1/sample/rejection_sampler.py#L135-L184)读起。这里固定在 vLLM 的 `53f6dd5` 版本，方便和截图对照。
 
-![vLLM 计算拒绝采样残差概率分布的源码](residual-code.png)
+![vLLM 将草稿概率、目标 logits 和 bonus_token_ids 传入 rejection_sample](rejection-sampling-call.png)
 
-下图红框是在进行采样
+注意 `bonus_token_ids`。它留给草稿全通过的请求。若某个位置被拒绝，[验证内核](https://github.com/vllm-project/vllm/blob/53f6dd5c6f7725df4e5ac9441569860023100870/vllm/v1/sample/rejection_sampler.py#L816-L845)会在那个位置使用 `recovered_token_ids`。
 
-![vLLM 调用 rejection_sample 进行采样的源码](rejection-sampling-call.png)
+![vLLM 对目标概率和草稿概率的差取正部，为拒绝位置准备补采结果](residual-code.png)
 
-下面贴一份等价的简化
+[计算补采权重的代码](https://github.com/vllm-project/vllm/blob/53f6dd5c6f7725df4e5ac9441569860023100870/vllm/v1/sample/rejection_sampler.py#L915-L942)里能看到 `max(p - q, 0)`，正好等于上面的 $r(x)$。内核可以提前算好补采候选，最终只有发生拒绝的位置会用到它。
 
-```Python
-# p: Target Model probability distribution
-# q: Draft Model probability distribution
-# draft_token: token proposed by Draft Model
+在 Python 里，我们可以把一次验证写得更直接。这里假设两个输入都已归一化且 token 编号对齐，`choices` 接受未归一化的非负权重。
 
-draft_prob = q[draft_token]
-target_prob = p[draft_token]
+```python
+from random import Random
 
-# 1. Rejection sampling
-r = random.uniform(0, 1)
 
-accept = (
-    draft_prob > 0
-    and r <= target_prob / draft_prob
-)
+def one_token(p, q, rng, *, naive=False):
+    ids = range(len(p))
+    x = rng.choices(ids, weights=q)[0]
+    if rng.random() < min(1, p[x] / q[x]):
+        return x
 
-if accept:
-    output_token = draft_token
+    residual = [max(a - b, 0) for a, b in zip(p, q)]
+    return rng.choices(ids, weights=p if naive else residual)[0]
 
-else:
-    # 2. Compute residual probability mass
-    residual = maximum(p - q, 0)
 
-    # 3. Normalize residual distribution
-    residual = residual / residual.sum()
-
-    # 4. Sample a recovered token
-    output_token = sample(residual)
+p, q = (0.4, 0.6), (0.7, 0.3)
+n = 100_000
+for naive in (False, True):
+    rng = Random(42)
+    count = sum(one_token(p, q, rng, naive=naive) == 0 for _ in range(n))
+    print("重采" if naive else "补残差", f"{count / n:.2%}")
 ```
 
-## 基于vllm使用投机解码
+这段代码每次都从同一个前缀重新开始，统计 A 的出现频率。两行结果应当分别接近 40% 和 52%。这里检验的是分布，和实际服务的吞吐量无关。
 
-当前 vLLM 中启用投机推理的统一入口是 `--speculative-config`
+## 用 vLLM 启动一个草稿模型 {#基于vllm使用投机解码}
 
-通常我们要准备好两个模型。分别是想要加速部署的目标模型。和其对应的草稿模型。
+例如，让 Qwen3-0.6B 给 Qwen3-8B 写草稿。下面的命令沿用 [vLLM 的 Draft Model 配置](https://docs.vllm.ai/en/stable/features/speculative_decoding/draft_model/)，每轮最多猜五个 token。运行前先核对所安装版本支持的参数、模型组合和显存余量。
 
-获取草稿模型大体上有两种方法。
-
-1种是对于比较大的模型。我们可以直接用其小参数量级的模型作为草稿模型使用。例如下面就是用qwen3 0.6B作为草稿模型 推理加速qwen3-8B。 其中num_speculative_tokens表示用草稿模型一次推五个token给目标模型验证。
-
-```SQL
+```bash
 vllm serve Qwen/Qwen3-8B \
   --tensor-parallel-size 1 \
   --speculative-config '{
@@ -396,36 +194,28 @@ vllm serve Qwen/Qwen3-8B \
   }'
 ```
 
-第二种是更流行的，我们使用某些方式训练一个草稿模型专门用于推理加速。训练草稿模型可以见草稿模型训练框架介绍。
+## 接受三个词，能快几倍？ {#如何衡量投机推理解码效果}
 
+先把口径定清楚。下面把一轮中连续接受的**草稿**数量记为 $K$。只看没有触发停止条件的完整轮次，每轮输出 $K+1$ 个 token，最后一个来自补采或全通过后的额外采样。有的监控口径会把这一个也计入平均长度，做对比前要先对齐。
 
+假设普通解码每个 token 花 10 ms，开投机解码后平均接受 3 个草稿。普通解码输出 4 个 token 要 40 ms。草稿、验证和其他开销加起来如果是 25 ms，估算加速比就是 $40/25=1.6$。如果是 45 ms，同样的接受长度反而会拖慢解码。
 
-## 如何衡量投机推理解码效果
+这组数是算例。实测时，可以先固定硬件、请求集、采样参数和并发度，去掉 `--speculative-config` 跑一遍基线，再逐步增加草稿长度。记录每轮接受的草稿数、解码阶段每个输出 token 的用时和总吞吐量。高并发时，还要留意草稿占用的显存会不会挤掉本来能同时服务的请求。
 
-通常投机解码工作要通过观察草稿模型的接受率，平均接受长度，端到端加速比等数据指标。
-
-接受率是指Drafter 提出的 token 中，有多少比例最终被 Target 接受
-
-平均接受长度是指一轮Draft 平均有多少连续token能被接受。
-
-平均接受长度为3 并不意味着能够为目标模型加速3倍收益。因为这里面还涉及到部署Draft 成本 + Verification 成本
-
-不过近几年大量基于投机解码思想的方式在快速演进发展。 下面贴了一段对比视频，最左侧是不部署投机解码模型的原始目标模型推理速度，用的是qwen3-8B，最右侧是到今年4月份左右的sota 投机解码模型 Dflash ， 大家可以感受一下。实现了倍数级别的端到端吞吐量的无损提升。
+下面的视频展示了不同方案的输出节奏。单看播放速度，无法判断同一负载下的端到端加速比。
 
 {{< video src="speculative-decoding-demo.mp4" >}}
 
+## 如果要自己训练草稿模型 {#草稿模型训练框架介绍}
 
+上面的例子直接复用了一个小模型。如果要给指定的目标模型训练草稿，可以从 [vLLM Speculators](https://docs.vllm.ai/projects/speculators/en/latest/) 和 [SpecForge](https://sgl-project.github.io/SpecForge/) 的训练文档入手。先确认训练得到的模型能被部署端加载，再决定要投入多少训练算力。
 
-## 草稿模型训练框架介绍
+## 草稿还可以从哪里来？ {#投机解码技术关键sota算法}
 
-vllm 团队提供不断演进的投机解码模型训练框架 speculators，可以跟进训练sota 投机解码模型。其介绍清晰易懂。
+回到前面的 25 ms。想让每轮写下更多词，可以提高草稿质量，也可以缩短写草稿的时间。下面三篇笔记分别沿着一条思路往下看。
 
-[https://docs.vllm.com.cn/projects/speculators/en/latest/user_guide/](https://docs.vllm.com.cn/projects/speculators/en/latest/user_guide/)
+- [Multi-token Prediction](/model-inference/multi-token-prediction/) 讨论怎样利用已有隐藏状态预测后续位置。
+- [Token Recycling](/papers/token-recycling/) 介绍怎样把上一轮验证时算过的候选词重新组织成草稿树。
+- [DFlash 与 EAGLE-3](/model-inference/dflash-vs-eagle3/) 比较串行和并行生成草稿的代价。
 
-sglang团队的投机解码模型训练框架为SpecForge
-
-[https://sgl-project.github.io/SpecForge/](https://sgl-project.github.io/SpecForge/)
-
-
-
-## 投机解码技术关键sota算法
+选哪种草稿都可以先问两个问题。验证后，留给每个 token 的概率对不对？算上写草稿和验证的时间，平均交付一个 token 到底花了多久？

@@ -1,4 +1,4 @@
-import { allocateSlots, attentionRow } from './worked-example-math.js';
+import { allocateSlots, attentionRow, binarySampling } from './worked-example-math.js';
 
 const decimal = n => Number(n.toFixed(3));
 const pair = values => '(' + values.map(decimal).join(', ') + ')';
@@ -57,15 +57,47 @@ function drawCapacity(figure, factor) {
     quota + capacity + ' 个位置，溢出率为 ' + (dropped / 16 * 100) + '%。';
 }
 
+function drawSampling(figure, value) {
+  const { acceptedA, rejected, recoveredA, correctedA, naiveA } = binarySampling(value);
+  const percent = n => decimal(n) + '%';
+  figure.querySelector('[data-draft]').textContent = percent(value);
+  figure.querySelector('input').setAttribute('aria-valuetext', percent(value));
+  for (const [selector, total] of [['[data-corrected]', correctedA], ['[data-naive]', naiveA]]) {
+    const row = figure.querySelector(selector);
+    row.querySelector('b').textContent = percent(total);
+    const [base, extra] = row.querySelectorAll('i');
+    base.style.width = percent(acceptedA);
+    extra.style.width = percent(total - acceptedA);
+  }
+  const reason = recoveredA ? '缺的都是 A，每次拒绝后都应补 A。' : '缺的都是 B，拒绝后不应再补 A。';
+  figure.querySelector('[data-note]').textContent = rejected === 0 ?
+    '两种分布相同，所有提议都能接受，无需补采。' :
+    '直接接受 A 的概率为 ' + percent(acceptedA) + '，总拒绝率为 ' + percent(rejected) + '。' + reason;
+}
+
 for (const figure of document.querySelectorAll('[data-example]')) {
+  const slider = figure.querySelector('input[type="range"]');
   function render() {
+    if (slider) {
+      for (const button of figure.querySelectorAll('[data-value]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.value === slider.value));
+      }
+      drawSampling(figure, slider.valueAsNumber);
+      return;
+    }
     const value = Number(figure.querySelector('[data-value][aria-pressed=true]').dataset.value);
     if (figure.dataset.example === 'attention') drawAttention(figure, value);
     else drawCapacity(figure, value);
   }
+  slider?.addEventListener('input', render);
   figure.addEventListener('click', event => {
     const pressed = event.target.closest('button');
     if (!pressed) return;
+    if (slider) {
+      slider.value = pressed.dataset.value;
+      render();
+      return;
+    }
     for (const button of pressed.parentElement.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button === pressed));
     }

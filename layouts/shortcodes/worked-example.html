@@ -22,6 +22,32 @@
     <div><span>直接相加的输出</span><b data-naive></b></div>
   </div>
   <div class="worked-note" data-note></div>
+  {{- else if eq $kind "sampling" }}
+  <figcaption>哪种采样能保住 40%？</figcaption>
+  <label class="draft-slider">
+    <span>草稿提出 A 的概率</span><b data-draft aria-hidden="true"></b>
+    <input type="range" min="0" max="100" step="1" value="70" aria-label="草稿提出 A 的概率">
+  </label>
+  <div class="worked-setting">
+    <div role="group" aria-label="试算不同的草稿分布">
+      <button type="button" data-value="20">20%</button>
+      <button type="button" data-value="40">40%</button>
+      <button type="button" data-value="70">70%</button>
+    </div>
+    <span>目标固定为 40%</span>
+  </div>
+  <div class="sampling-output" aria-live="polite" aria-atomic="true">
+    <div class="sampling-row" data-corrected>
+      <span>按残差补采，A 占</span><b></b>
+      <div class="sampling-track" aria-hidden="true"><i></i><i></i></div>
+    </div>
+    <div class="sampling-row" data-naive>
+      <span>按目标重采，A 占</span><b></b>
+      <div class="sampling-track" aria-hidden="true"><i></i><i></i></div>
+    </div>
+    <div class="worked-note" aria-hidden="true">实心段为直接接受的 A，斜线段为拒绝后补出的 A。竖线标出目标值。</div>
+    <div class="worked-note" data-note></div>
+  </div>
   {{- else if eq $kind "capacity" }}
   <figcaption>16 个 token，三种分配方式</figcaption>
   <div class="worked-setting">

@@ -22,7 +22,7 @@
   --demo-ink: #f0f6f2;
 }
 .post-content .worked[hidden] { display: none; }
-.post-content figure.worked > figcaption { font-size: 18px; color: inherit; margin: 0 0 16px; }
+.post-content figure.worked > figcaption { font-size: 18px; color: inherit; margin: 0 0 16px; text-wrap: balance; }
 .worked-setting, .worked-setting [role="group"], .worked-metrics, .weight-chart, .slot-legend { display: flex; align-items: center; }
 .worked-setting { justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-block: 10px; font-size: 14px; }
 .worked-setting [role="group"] { gap: 4px; }
@@ -56,6 +56,17 @@
 .slot.dropped::after { transform: rotate(-45deg); }
 .slot-legend { justify-content: center; gap: 22px; margin-bottom: 18px; color: var(--demo-muted); font-size: 13px; }
 .slot-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.draft-slider, .sampling-row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px; }
+.draft-slider b, .sampling-row b { font: 650 18px/1.4 var(--demo-type); }
+.draft-slider input { grid-column: 1 / -1; width: 100%; min-width: 0; height: 34px; margin: 0; cursor: pointer; accent-color: var(--demo-main); appearance: auto; }
+.draft-slider input:focus-visible { outline: 2px solid var(--demo-main); outline-offset: 1px; }
+.sampling-output { margin-top: 18px; border-top: 1px solid var(--demo-line); }
+.sampling-output [data-note] { color: var(--demo-ink); margin-top: 10px; }
+.sampling-row { margin: 16px 0; }
+.sampling-track { grid-column: 1 / -1; display: flex; height: 14px; background: var(--demo-line); border-radius: 3px; overflow: hidden; position: relative; }
+.sampling-track i { background: var(--demo-main); }
+.sampling-track i + i { background: repeating-linear-gradient(120deg, var(--demo-warm) 0 3px, var(--demo-sheet) 3px 5px); }
+.sampling-track::after { content: ""; position: absolute; inset: 0 auto 0 40%; width: 2px; background: var(--demo-ink); box-shadow: -1px 0 var(--demo-sheet); }
 @container (max-width: 450px) {
   .worked-setting [role="group"] { flex: 1 0 auto; }
   .worked .worked-setting button { flex: 1; padding: 4px 5px; min-width: 37px; font-size: 13px; white-space: nowrap; }
