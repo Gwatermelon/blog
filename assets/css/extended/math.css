@@ -1,4 +1,9 @@
 /* Scroll wide equations locally. Numbered CHTML formulas set an inline min-width. */
+.post-content mjx-container > mjx-assistive-mml {
+  /* An invisible native MathML box can be wider than its visible CHTML. */
+  max-width: 100%;
+}
+
 .post-content mjx-container[display="true"] {
   min-width: 0 !important;
   max-width: 100%;

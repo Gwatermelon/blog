@@ -38,5 +38,10 @@ test('wide numbered and inline equations scroll locally on a narrow screen', asy
     });
     expect(result.overflow, slug).toBeLessThanOrEqual(1);
     expect(result.canScroll, slug).toBe(true);
+    const shortMath = page.locator('.post-content mjx-container:not([display])');
+    const falseScrollers = await shortMath.evaluateAll(items =>
+      items.filter(el => el.clientWidth && el.querySelector('mjx-math')?.scrollWidth <= el.clientWidth &&
+        el.scrollWidth > el.clientWidth + 2).length);
+    expect(falseScrollers, slug).toBe(0);
   }
 });
