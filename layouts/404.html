@@ -1,0 +1,21 @@
+{{- define "main" -}}
+<div class="missing">
+  <p class="missing-code">404</p>
+  <h1>找不到这个页面</h1>
+  <p>链接可能已经失效。试试文章标题中的几个字，或者一个技术术语。</p>
+  <form role="search" action="{{ "search/" | relLangURL }}" method="get" aria-label="站内搜索">
+    <input type="search" name="q" aria-label="搜索文章" placeholder="例如 MLA 或量化"
+      required maxlength="64" spellcheck="false" enterkeyhint="search">
+    <button type="submit">搜索</button>
+  </form>
+  <nav aria-label="继续浏览">
+    <a href="{{ "posts/" | relLangURL }}">浏览文章归档</a>
+    <a href="{{ "/" | relLangURL }}">返回首页</a>
+  </nav>
+  <h2>最近发布</h2>
+  {{- $posts := where site.RegularPages "Type" "in" site.Params.mainSections -}}
+  {{- range first 3 $posts }}
+    <a class="missing-post" href="{{ .RelPermalink }}">{{ .Title }}<span aria-hidden="true">→</span></a>
+  {{- end -}}
+</div>
+{{- end -}}

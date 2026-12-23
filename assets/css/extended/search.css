@@ -15,3 +15,22 @@
   content: ""; flex: none; width: 8px; height: 8px; color: var(--secondary);
   margin-right: 4px; border-top: 2px solid; border-right: 2px solid; transform: rotate(45deg);
 }
+
+.missing { max-width: 620px; margin: clamp(32px, 8vh, 100px) auto; }
+.missing p { color: var(--secondary); text-wrap: pretty; }
+.missing .missing-code { color: var(--accent); font-weight: 750; letter-spacing: .08em; }
+.missing h1 { margin: 10px 0 14px; font-size: clamp(28px, 6vw, 44px); }
+.missing form { display: flex; gap: 8px; margin-top: 22px; }
+.missing input {
+  flex: 1; min-width: 0; color: var(--primary); background: var(--entry); border: 1px solid var(--secondary);
+  padding: 12px; border-radius: 10px; font: inherit; font-size: 16px;
+}
+.missing input::placeholder { color: var(--secondary); opacity: 1; }
+.missing button { background: var(--primary); color: var(--theme); padding-inline: 20px; border-radius: 10px; font-weight: 600; }
+.missing nav { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 6px; }
+.missing a { padding-block: 12px; color: var(--accent); font-size: 16px; font-weight: 550; }
+.missing a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.missing :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.missing h2 { margin: 38px 0 12px; font-size: 19px; }
+.missing .missing-post { display: flex; justify-content: space-between; gap: 14px; color: var(--primary); border-top: 1px solid var(--border); }
+.missing-post span { color: var(--accent); }

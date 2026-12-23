@@ -1,5 +1,19 @@
 import { test, expect } from '@playwright/test';
 
+test('a lost link offers an archive and carries a typed keyword to search', async ({ page }) => {
+  await page.goto('/404.html');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('main h1')).toHaveText('找不到这个页面');
+  await expect(page.getByRole('link', { name: '浏览文章归档' })).toHaveAttribute('href', '/posts/');
+  await expect(page.locator('.missing-post')).toHaveCount(3);
+  const field = page.getByRole('searchbox', { name: '搜索文章' });
+  await field.fill('MLA');
+  await field.press('Enter');
+  await expect(page).toHaveURL(/\/search\/\?q=MLA$/);
+  await expect(page.locator('#searchInput')).toHaveValue('MLA');
+  await expect(page.locator('#searchResults li').first()).toContainText('Multi-Head Latent Attention');
+});
+
 test('classic search keeps the intended acronym and tolerates a missing letter in a longer word', async ({ page }) => {
   const pages = [
     { title: 'Multi-Head Latent Attention', content: 'MLA', permalink: '/one/' },

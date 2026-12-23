@@ -13,6 +13,11 @@
 <head>
     {{- if or .IsHome (eq .Kind "term") (and .IsSection (ne .Section "papers")) }}
         {{- partial "listing-head.html" . }}
+    {{- else if eq .Kind "404" }}
+        {{- $head := partial "head.html" . }}
+        {{- $head = replace $head `content="index, follow"` `content="noindex, follow"` 1 }}
+        {{- $head = replace $head .Title "404 · 找不到这个页面" }}
+        {{- replace $head (site.Params.description | htmlEscape) "链接可能已经失效。可以按关键词搜索笔记，或从文章归档继续阅读。" | safeHTML }}
     {{- else }}
         {{- partial "head.html" . }}
     {{- end }}
