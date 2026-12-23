@@ -1,0 +1,27 @@
+{{- /* Hugo caches the first pagination call on each list. Select the same
+      collection here that the body will render before asking for a page URL. */ -}}
+{{- $pager := false -}}
+{{- if .IsHome -}}
+  {{- $posts := where site.RegularPages "Type" "in" site.Params.mainSections -}}
+  {{- $pager = .Paginate (where $posts "Params.hiddenInHomeList" "!=" "true") -}}
+{{- else if and .IsSection (eq .Section "posts") -}}
+  {{- $posts := where site.RegularPages "Type" "in" site.Params.mainSections -}}
+  {{- $pager = .Paginate $posts.ByDate.Reverse 10 -}}
+{{- else -}}
+  {{- /* Same collection as PaperMod/layouts/list.html. */ -}}
+  {{- $pager = .Paginate (union .RegularPages .Sections) -}}
+{{- end -}}
+{{- $head := partial "head.html" . -}}
+{{- if gt $pager.PageNumber 1 -}}
+  {{- /* Keep the theme's head, assets and RSS links. Scope changes to the
+        two URL attributes and the document title, never the whole base URL. */ -}}
+  {{- $url := $pager.URL | absURL -}}
+  {{- if not .Params.canonicalURL -}}
+    {{- $attr := `rel="canonical" href="%s"` -}}
+    {{- $head = replace $head (printf $attr .Permalink) (printf $attr $url) 1 -}}
+  {{- end -}}
+  {{- $og := `property="og:url" content="%s"` -}}
+  {{- $head = replace $head (printf $og .Permalink) (printf $og $url) 1 -}}
+  {{- $head = replace $head "</title>" (printf " · 第 %d 页</title>" $pager.PageNumber) 1 -}}
+{{- end -}}
+{{- $head | safeHTML -}}

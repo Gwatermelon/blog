@@ -9,12 +9,10 @@
     </div>
     {{- end }}
 
-    {{- $pages := where site.RegularPages "Type" "in" site.Params.mainSections }}
-    {{- $pages = where $pages "Params.hiddenInHomeList" "!=" "true" }}
-    {{- $paginator := .Paginate $pages }}
+    {{- $paginator := .Paginator }}
     <header class="feed-heading">
       <h1>{{ if eq $paginator.PageNumber 1 }}最新文章{{ else }}第 {{ $paginator.PageNumber }} 页{{ end }}</h1>
-      <a href="{{ "posts/" | relLangURL }}">共 {{ len $pages }} 篇</a>
+      <a href="{{ "posts/" | relLangURL }}">共 {{ $paginator.TotalNumberOfElements }} 篇</a>
       {{- with .OutputFormats.Get "RSS" }}
         <a class="feed-rss" href="{{ .RelPermalink }}" title="订阅全站更新">
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">

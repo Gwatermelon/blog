@@ -189,4 +189,3 @@ hasCJKLanguage = true
   source = "node_modules/mathjax"
   target = "static/vendor/mathjax@3.2.2"
   files = ["LICENSE", "es5/tex-chtml.js", "es5/{input,output,ui,a11y,sre}/**"]
-

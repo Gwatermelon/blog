@@ -16,9 +16,7 @@
 <div class="post-content md-content">{{ . }}</div>
 {{- end }}
 
-{{- $pages := where site.RegularPages "Type" "in" site.Params.mainSections }}
-{{- $pages = $pages.ByDate.Reverse }}
-{{- $paginator := .Paginate $pages 10 }}
+{{- $paginator := .Paginator }}
 
 <div class="article-feed" aria-label="全站文章归档列表">
   {{- range $paginator.Pages }}

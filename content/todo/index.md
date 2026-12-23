@@ -6,6 +6,8 @@ description: "记录当前真正需要推进的算法题、数学知识、推理
 layout: "todo"
 ShowToc: false
 robotsNoIndex: true
+sitemap:
+  disable: true
 taskGroups:
   - title: "LeetCode 算法题"
     subtitle: "完成解题、复杂度分析与过程复盘"

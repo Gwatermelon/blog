@@ -11,7 +11,11 @@
 {{- end }}
 
 <head>
-    {{- partial "head.html" . }}
+    {{- if or .IsHome (eq .Kind "term") (and .IsSection (ne .Section "papers")) }}
+        {{- partial "listing-head.html" . }}
+    {{- else }}
+        {{- partial "head.html" . }}
+    {{- end }}
 </head>
 
 {{- if (or (ne .Kind `page` ) (eq .Layout `archives`) (eq .Layout `search`)) }}
