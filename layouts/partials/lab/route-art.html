@@ -56,9 +56,55 @@
     </g>
     {{- end }}
     <circle cx="125" cy="120" r="7" fill="#abf4b4"/>
-  {{- else -}}
+  {{- else if eq . "pruning" -}}
+    <path d="M20 120h210M75 20v200" opacity=".45" stroke-dasharray="3 5"/>
+    <g transform="rotate(-38 132 120)">
+      {{- range $radius := slice 108 84 60 36 }}
+        <ellipse cx="132" cy="120" rx="{{ $radius }}" ry="{{ div $radius 2 }}" opacity=".75"/>
+      {{- end }}
+    </g>
+    <path d="M75 34v172" stroke-width="2"/>
+    <path d="M132 120H75m57 0-57 31" stroke-dasharray="4 5"/>
+    <circle cx="132" cy="120" r="6" fill="#abf4b4"/>
+    <circle cx="75" cy="120" r="6" fill="#103e35"/>
+    <path d="M75 130v13m-5-6 5 6 5-6" stroke-width="2"/>
+    <circle cx="75" cy="151" r="6" fill="#abf4b4"/>
+  {{- else if eq . "representations" -}}
+    <path d="M38 52h174M38 188h174M58 120h134" opacity=".5" stroke-dasharray="2 4"/>
+    {{- range $x := seq 48 14 202 }}
+    <g transform="translate({{ $x }},0)">
+      <rect x="-4" y="32" width="8" height="40" rx="2" fill="#326358"/>
+      <path d="M0 72v7M0 161v7" opacity=".6"/>
+      <rect x="-4" y="168" width="8" height="40" rx="2" fill="#326358"/>
+    </g>
+    {{- end }}
+    <path d="m48 79 42 21m112-21-42 21M90 79l14 21m56-21-14 21M90 140l-42 21m112-21 42 21M104 140l-14 21m56-21 14 21" stroke-width="1.7"/>
+    {{- range $x := seq 90 14 160 }}
+      <rect x="{{ sub $x 4 }}" y="100" width="8" height="40" rx="2" fill="#abf4b4"/>
+    {{- end }}
+  {{- else if eq . "algorithms" -}}
+    <g transform="translate(37,32)">
+      <rect width="176" height="176" rx="3"/>
+      {{- range $i := seq 0 3 }}
+        {{- range $j := seq 0 3 }}
+        <g transform="translate({{ mul $j 44 }},{{ mul $i 44 }})">
+          {{- if eq (mod (add $i $j) 2) 0 }}
+            <rect width="44" height="44" fill="currentColor" stroke="none" opacity=".13"/>
+          {{- end }}
+          {{- if eq $j (index (slice 1 3 0 2) $i) }}
+            <path d="m9 14 8 6 5-10 5 10 8-6-4 14H13z" fill="#abf4b4"/>
+            <path d="M13 33h18" stroke-width="2.5"/>
+          {{- end }}
+        </g>
+        {{- end }}
+      {{- end }}
+      <path d="M44 0v176M88 0v176M132 0v176M0 44h176M0 88h176M0 132h176" opacity=".48"/>
+    </g>
+  {{- else if eq . "quantization" -}}
     <path d="M25 198h202M25 42v156M25 160h202M25 122h202M25 84h202M25 46h202" opacity=".4" stroke-dasharray="3 5"/>
     <path d="M25 178C58 170 110-52 154 92s64 54 73 29" stroke-width="2.5"/>
     <path d="M25 160h23v-38h19V84h22V46h56v38h13v38h13v38h45v-38h11" stroke="#e4ffc1" stroke-width="2" stroke-dasharray="5 4"/>
+  {{- else -}}
+    {{- errorf "Missing illustration for reading path %q" . -}}
   {{- end }}
 </svg>

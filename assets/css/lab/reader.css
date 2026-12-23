@@ -115,6 +115,8 @@
 .route-home { color: var(--accent); font-weight: 600; display: inline-block; margin-bottom: 20px; }
 .next-reading, .after-reading > .next-reading { display: flex; align-items: center; justify-content: space-between; gap: 24px; font-size: 20px; line-height: 1.5; }
 .next-reading small { display: block; margin-bottom: 4px; font-size: 14px; color: var(--sub); }
+.next-question { display: block; margin-top: 6px; font-size: 15px; line-height: 1.7; color: var(--sub); }
+.next-reading > span { min-width: 0; overflow-wrap: anywhere; }
 .next-reading:hover, .route-home:hover { text-decoration: underline; text-underline-offset: .25em; }
 .original { color: var(--sub); }
 

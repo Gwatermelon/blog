@@ -44,26 +44,30 @@
       {{ partial "lab/finish.html" $post }}
       <a href="#top">返回顶部 ↑</a>
     </div>
-    {{- $first := true -}}
+    {{- $hasRoute := false -}}
     {{- range $route := $routes -}}
       {{- range $i, $step := $route.steps -}}
         {{- if eq $step.post.RelPermalink $post.RelPermalink }}
-        <nav class="continue" data-context="{{ $route.id }}" data-name="{{ $route.name }}" aria-label="{{ $route.name }}专题" {{ if not $first }}hidden{{ end }}>
+        <nav class="continue" data-context="{{ $route.id }}" data-name="{{ $route.name }}" aria-label="{{ $route.name }}专题">
           <a class="route-home" href="/lab/paths/#{{ $route.id }}">{{ $route.name }} · 第 {{ add $i 1 }} / {{ len $route.steps }} 篇</a>
           {{- if lt (add $i 1) (len $route.steps) -}}
-            {{- $next := (index $route.steps (add $i 1)).post }}
-            <a class="next-reading" href="{{ ($next.OutputFormats.Get "reader").RelPermalink }}?path={{ $route.id }}">
-              <span><small>下一篇</small><b>{{ $next.Title }}</b></span>{{ partial "lab/icon.html" "arrow" }}
+            {{- $next := index $route.steps (add $i 1) }}
+            <a class="next-reading" href="{{ ($next.post.OutputFormats.Get "reader").RelPermalink }}?path={{ $route.id }}">
+              <span>
+                <small>下一篇 · {{ $next.post.ReadingTime }} 分钟</small>
+                <b>{{ $next.post.Title }}</b>
+                <span class="next-question">{{ $next.question }}</span>
+              </span>{{ partial "lab/icon.html" "arrow" }}
             </a>
           {{- else }}
             <a class="next-reading" href="/lab/paths/"><b>浏览其他专题</b>{{ partial "lab/icon.html" "arrow" }}</a>
           {{- end }}
         </nav>
-        {{- $first = false }}
+        {{- $hasRoute = true }}
         {{- end -}}
       {{- end -}}
     {{- end }}
-    {{- if $first }}
+    {{- if not $hasRoute }}
     <a class="next-reading" href="/lab/catalog/?section={{ $post.Section }}">
       <b>继续阅读「{{ $post.CurrentSection.Title }}」</b>{{ partial "lab/icon.html" "arrow" }}
     </a>

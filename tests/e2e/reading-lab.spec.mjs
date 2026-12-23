@@ -89,6 +89,23 @@ test('route deep links carry the selected topic and completed steps across the r
   await expect(page.locator('#speculation progress')).toHaveJSProperty('value', 0);
 });
 
+test('an article shared between topics points to the right next question', async ({ page }) => {
+  const url = reader + '/ai-fundamentals/self-attention/';
+  await page.goto('/lab/paths/#transformer');
+  const target = page.locator('#transformer [data-step="/ai-fundamentals/softmax-optimization/"]');
+  const next = await target.locator('h4 a').getAttribute('href');
+  const question = await target.locator('p').textContent();
+  await page.goto(url + '?path=transformer');
+  const links = page.locator('.continue:visible .next-reading');
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveAttribute('href', next);
+  await expect(links.locator('.next-question')).toHaveText(question);
+  await page.goto(url + '?path=cache');
+  await expect(links).toHaveAttribute('href', /mistral-sliding-window-attention\/\?path=cache/);
+  await page.goto(url);
+  await expect(links).toHaveCount(2);
+});
+
 test('index fetches text on first use, restores query and supports keyboard navigation', async ({ page }) => {
   let requests = 0;
   page.on('request', request => { if (request.url().endsWith('/index.json')) requests++; });
@@ -238,7 +255,10 @@ test('templates expose the article list, route links and text without JavaScript
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   try {
     await page.goto('/lab/paths/');
-    await expect(page.locator('[data-path]:visible')).toHaveCount(6);
+    await expect(page.locator('[data-path]:visible')).toHaveCount(await page.locator('[data-route]').count());
+    await expect(page.locator('#pruning [data-step]')).toHaveCount(4);
+    await page.goto(reader + '/ai-fundamentals/self-attention/?path=transformer');
+    await expect(page.locator('.continue:visible .next-reading')).toHaveCount(2);
     await page.goto(catalog);
     await expect(page.locator('.result').first()).toBeVisible();
     await expect(page.locator('#query')).toBeHidden();
