@@ -1,0 +1,17 @@
+{{- define "main" }}
+<header class="page-header search-header">
+  <h1>{{ .Title }}</h1>
+  {{- with .Description }}<div class="post-description">{{ . }}</div>{{ end }}
+</header>
+<div id="searchbox" class="searchbox" role="search" aria-label="站内搜索">
+  <input id="searchInput" type="search" disabled maxlength="64" autocomplete="off" spellcheck="false"
+    placeholder="{{ .Params.placeholder }}" aria-label="搜索文章" aria-controls="searchResults" enterkeyhint="search">
+  <div class="search-help">
+    <span id="search-status" role="status" aria-atomic="true"></span>
+    <button id="search-retry" type="button" hidden>重新加载</button>
+    <a href="{{ "posts/" | relLangURL }}">浏览归档</a>
+  </div>
+  <noscript>站内搜索需要 JavaScript，也可以从归档按时间查找。</noscript>
+  <ul id="searchResults" class="searchResults" aria-label="搜索结果"></ul>
+</div>
+{{- end }}
