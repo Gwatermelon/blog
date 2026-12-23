@@ -108,7 +108,7 @@ function restorePoint() {
   resume.hidden = !saved.has(id) || !section || Boolean(location.hash);
   if (!resume.hidden) {
     resume.href = section.hash;
-    resume.textContent = '继续阅读 · ' + section.getAttribute('aria-label') + ' ↓';
+    resume.textContent = '继续阅读 · ' + (section.dataset.title || section.textContent) + ' ↓';
   }
 }
 function rememberPoint() {

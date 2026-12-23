@@ -13,8 +13,8 @@
     {{- end }}
   </nav>
   <div class="mast-tools">
-    <a class="tool nav-search" href="/lab/catalog/?focus=1" aria-label="搜索文章" title="搜索文章 (⌘ / Ctrl + K)" aria-keyshortcuts="Meta+k Control+k">
-      {{ partial "lab/icon.html" "search" }}<kbd>⌘ K</kbd>
+    <a class="tool nav-search" href="/lab/catalog/?focus=1" title="搜索文章 (⌘ / Ctrl + K)" aria-keyshortcuts="Meta+k Control+k">
+      {{ partial "lab/icon.html" "search" }}<span class="visually-hidden">搜索文章</span><kbd class="js-only">⌘ K</kbd>
     </a>
     <a class="tool saved-link js-only" href="/lab/catalog/?saved=1" aria-label="我的收藏" title="我的收藏">{{ partial "lab/icon.html" "save" }}</a>
     <button type="button" class="tool js-only" id="mode" aria-label="切换深浅主题" title="切换深浅主题">

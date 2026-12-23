@@ -66,7 +66,7 @@
 
       link.classList.add('is-active');
       link.setAttribute('aria-current', 'location');
-      if (currentLabel) currentLabel.textContent = link.getAttribute('aria-label') || link.textContent;
+      if (currentLabel) currentLabel.textContent = link.dataset.title || link.textContent;
 
       let parent = link.closest('li');
       while (parent && toc.contains(parent)) {

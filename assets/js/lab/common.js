@@ -54,6 +54,7 @@ theme.addEventListener('click', () => {
 });
 
 const search = document.querySelector('.nav-search');
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) search.querySelector('kbd').textContent = 'Ctrl K';
 function focusSearch(event) {
   const field = document.querySelector('#query');
   if (!field) return;

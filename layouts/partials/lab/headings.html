@@ -2,7 +2,7 @@
   {{- if .ID -}}
     {{- $label := .Title | plainify | htmlUnescape -}}
     <li>
-      <a href="#{{ .ID }}" aria-label="{{ $label }}">{{ $label }}</a>
+      <a href="#{{ .ID }}" {{ if in $label "$" }}data-title="{{ $label }}"{{ end }}>{{ $label }}</a>
       {{- with .Headings }}<ul>{{ partial "lab/headings.html" . }}</ul>{{ end }}
     </li>
   {{- else -}}
