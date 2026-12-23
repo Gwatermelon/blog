@@ -6,6 +6,20 @@
 
     if (!article || !content || !toc) return;
 
+    // Let keyboard users scroll wide tables and code without adding a tab stop
+    // to every block. Leave author-supplied tab order alone.
+    const blocks = [...content.querySelectorAll(':is(table, pre > code):not([tabindex])')];
+    const updateScrollTargets = () => {
+      for (const block of blocks) {
+        if (block.scrollWidth > block.clientWidth + 1) block.tabIndex = 0;
+        else block.removeAttribute('tabindex');
+      }
+    };
+    updateScrollTargets();
+    if ('ResizeObserver' in window && blocks.length) {
+      new ResizeObserver(updateScrollTargets).observe(content);
+    }
+
     const links = [...toc.querySelectorAll('a[href^="#"]')];
     const headingLinks = links.map((link) => {
       const hash = link.getAttribute('href').slice(1);

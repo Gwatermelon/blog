@@ -1,9 +1,5 @@
 {{- define "main" }}
 <div class="home-layout">
-  <div class="github-contributions-rail">
-    {{- partial "github-contributions.html" . }}
-  </div>
-
   <div class="home-feed">
     {{- with .Content }}
     <div class="post-content md-content">
@@ -16,6 +12,18 @@
     {{- $pages := where site.RegularPages "Type" "in" site.Params.mainSections }}
     {{- $pages = where $pages "Params.hiddenInHomeList" "!=" "true" }}
     {{- $paginator := .Paginate $pages }}
+    <header class="feed-heading">
+      <h1>{{ if eq $paginator.PageNumber 1 }}最新文章{{ else }}第 {{ $paginator.PageNumber }} 页{{ end }}</h1>
+      <a href="{{ "posts/" | relLangURL }}">共 {{ len $pages }} 篇</a>
+      {{- with .OutputFormats.Get "RSS" }}
+        <a class="feed-rss" href="{{ .RelPermalink }}" title="订阅全部文章">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="5" cy="19" r="1.5" fill="currentColor"/><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/>
+          </svg>
+          RSS
+        </a>
+      {{- end }}
+    </header>
 
     {{- range $index, $page := $paginator.Pages }}
     {{- $class := "post-entry" }}
@@ -55,6 +63,9 @@
       </nav>
     </footer>
     {{- end }}
+  </div>
+  <div class="github-contributions-rail">
+    {{- partial "github-contributions.html" . }}
   </div>
 </div>
 {{- end }}
