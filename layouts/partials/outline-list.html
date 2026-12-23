@@ -1,11 +1,23 @@
-{{- range . -}}
+{{- /* Hugo 0.147 drops inline passthrough nodes from .Fragments titles.
+      Keep the heading tree and IDs, but recover math from rendered headings. */ -}}
+{{- $titles := .titles | default (dict) -}}
+{{- with .content -}}
+  {{- range findRESubmatch `(?s)<h[1-6] id="([^"]+)"[^>]*>(.*?)</h[1-6]>` . -}}
+    {{- $label := index . 2 | plainify | htmlUnescape -}}
+    {{- if in $label "$" -}}
+      {{- $titles = merge $titles (dict (index . 1 | htmlUnescape) $label) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range .headings -}}
   {{- if .ID -}}
-    {{- $label := .Title | plainify | htmlUnescape -}}
+    {{- $formula := index $titles .ID -}}
+    {{- $label := $formula | default (.Title | plainify | htmlUnescape) -}}
     <li>
-      <a href="#{{ .ID }}" {{ if in $label "$" }}data-title="{{ $label }}"{{ end }}>{{ $label }}</a>
-      {{- with .Headings }}<ul>{{ partial "outline-list.html" . }}</ul>{{ end }}
+      <a href="#{{ .ID }}" {{ if $formula }}data-title="{{ $label }}"{{ end }}>{{ $label }}</a>
+      {{- with .Headings }}<ul>{{ partial "outline-list.html" (dict "headings" . "titles" $titles) }}</ul>{{ end }}
     </li>
   {{- else -}}
-    {{- with .Headings }}{{ partial "outline-list.html" . }}{{ end -}}
+    {{- with .Headings }}{{ partial "outline-list.html" (dict "headings" . "titles" $titles) }}{{ end -}}
   {{- end -}}
 {{- end -}}

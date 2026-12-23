@@ -31,7 +31,7 @@
       {{ partial "lab/icon.html" "down" }}
     </summary>
     <nav class="inner" aria-label="本篇目录">
-      <ul>{{ partial "outline-list.html" . }}</ul>
+      <ul>{{ partial "outline-list.html" (dict "headings" . "content" $post.Content) }}</ul>
     </nav>
   </details>
   {{- end }}

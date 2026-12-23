@@ -4,7 +4,7 @@
 <details class="toc" data-sidebar="(min-width: 1360px)">
   <summary accesskey="c" title="目录 (Alt + C)"><span class="title">{{ i18n "toc" | default "目录" }}</span></summary>
   <nav class="inner" aria-label="本篇目录">
-    <ul>{{ partial "outline-list.html" . }}</ul>
+    <ul>{{ partial "outline-list.html" (dict "headings" . "content" $.Content) }}</ul>
   </nav>
 </details>
 {{- end }}

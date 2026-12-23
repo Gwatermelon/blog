@@ -1,5 +1,30 @@
 import { expect, test } from '@playwright/test';
 
+test('article outlines match their target headings before MathJax runs', async ({ page }) => {
+  await page.goto('/');
+  const report = await page.evaluate(async () => {
+    const records = await (await fetch('/index.json')).json();
+    const text = node => node?.textContent.replace(/\s+/g, ' ').trim();
+    const errors = [];
+    let count = 0;
+    for (const record of records) {
+      const path = new URL(record.permalink, location.href).pathname;
+      const html = await (await fetch(path)).text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('.post-content .anchor').forEach(a => a.remove());
+      for (const link of doc.querySelectorAll('.toc a[href^="#"]')) {
+        const id = decodeURIComponent(link.getAttribute('href').slice(1));
+        const heading = doc.getElementById(id);
+        if (!heading || text(link) !== text(heading)) errors.push([path, id, text(link), text(heading)]);
+        count++;
+      }
+    }
+    return { count, errors };
+  });
+  expect(report.count).toBeGreaterThan(0);
+  expect(report.errors).toEqual([]);
+});
+
 test('inline math survives Markdown emphasis and smart punctuation', async ({ page }) => {
   const cases = [
     ['/papers/yoco/', ['X^{L/2}_N', 'x_{N+1}']],
