@@ -1,3 +1,5 @@
+import { headingLabel } from './heading-label.js';
+
 (() => {
   const initReadingToc = () => {
     const article = document.querySelector('.post-single');
@@ -80,7 +82,7 @@
 
       link.classList.add('is-active');
       link.setAttribute('aria-current', 'location');
-      if (currentLabel) currentLabel.textContent = link.dataset.title || link.textContent;
+      if (currentLabel) headingLabel(currentLabel, link);
 
       let parent = link.closest('li');
       while (parent && toc.contains(parent)) {

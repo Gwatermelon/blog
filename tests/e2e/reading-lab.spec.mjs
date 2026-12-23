@@ -169,6 +169,25 @@ test('a long outline fits alongside the article or collapses above it, with a sa
   await fitsScreen(page);
 });
 
+test('math in the mobile section name and the saved return link keeps its typeset form', async ({ page }) => {
+  const url = reader + '/ai-fundamentals/self-attention/';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.click('.reader [data-save]');
+  await page.click('.toc summary');
+  await page.locator('.toc a[data-title*="sqrt"]').click();
+  const label = page.locator('[data-current-heading]');
+  await expect(label.locator('mjx-msqrt')).toBeVisible();
+  await expect(label).not.toContainText('$');
+  await expect(label.locator('[tabindex]')).toHaveCount(0);
+  await page.goto(catalog);
+  await page.goto(url);
+  const resume = page.locator('.resume');
+  await expect(resume.locator('mjx-msqrt')).toBeVisible();
+  await expect(resume).not.toContainText('$');
+  await expect(resume.locator('[tabindex]')).toHaveCount(0);
+});
+
 test('article illustrations can be enlarged with the keyboard and dismissed without losing focus', async ({ page }) => {
   await page.goto(reader + mla);
   const source = page.locator('.post-content img').first();

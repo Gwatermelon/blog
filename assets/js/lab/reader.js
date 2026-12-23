@@ -1,4 +1,5 @@
 import { notify, read, saved, write } from './common.js';
+import { headingLabel } from '../heading-label.js';
 import './progress.js';
 
 const article = document.querySelector('.reader');
@@ -108,7 +109,7 @@ function restorePoint() {
   resume.hidden = !saved.has(id) || !section || Boolean(location.hash);
   if (!resume.hidden) {
     resume.href = section.hash;
-    resume.textContent = '继续阅读 · ' + (section.dataset.title || section.textContent) + ' ↓';
+    headingLabel(resume, section, '继续阅读 · ', ' ↓');
   }
 }
 function rememberPoint() {
