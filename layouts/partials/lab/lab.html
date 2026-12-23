@@ -35,5 +35,15 @@
     </div>
     <a href="{{ ($example.OutputFormats.Get "reader").RelPermalink }}">{{ $example.Title }} {{ partial "lab/icon.html" "arrow" }}</a>
   </section>
+  <section class="classic">
+    <div>
+      <h2>保留现在的风格</h2>
+      <p>沿用蓝灰色卡片和贡献日历，调整手机导航、搜索匹配和长文目录。</p>
+    </div>
+    <div class="classic-links">
+      <a href="/" class="text-link">轻改首页 {{ partial "lab/icon.html" "out" }}</a>
+      <a href="{{ $example.RelPermalink }}" class="text-link">轻改长文 {{ partial "lab/icon.html" "out" }}</a>
+    </div>
+  </section>
   <p class="local-note">草稿预览 · 收藏、阅读进度和显示偏好仅保存在当前浏览器。</p>
 </div>

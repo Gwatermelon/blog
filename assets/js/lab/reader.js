@@ -166,12 +166,3 @@ if (viewer && typeof viewer.showModal === 'function') {
     });
   }
 }
-
-function checkScrollAreas() {
-  for (const el of body.querySelectorAll('table, pre > code')) {
-    if (el.scrollWidth > el.clientWidth + 1) el.tabIndex = 0;
-    else el.removeAttribute('tabindex');
-  }
-}
-checkScrollAreas();
-if ('ResizeObserver' in window) new ResizeObserver(checkScrollAreas).observe(body);
