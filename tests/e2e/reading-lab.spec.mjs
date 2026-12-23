@@ -1,0 +1,214 @@
+import { expect, test } from '@playwright/test';
+import { downloadDocx, inspectDocx } from '../helpers/docx.mjs';
+
+const mla = '/ai-fundamentals/multi-head-latent-attention/';
+const reader = '/lab/read';
+const catalog = '/lab/catalog/';
+const quantization = reader + '/model-inference/model-quantization-fundamentals/';
+
+const fitsScreen = async page => {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth -
+    document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+};
+
+test('all three previews have reachable navigation and stay out of canonical discovery', async ({ page, request }) => {
+  for (const path of ['/', '/sitemap.xml', '/index.xml', '/index.json']) {
+    const response = await request.get(path);
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).not.toContain('/lab/');
+  }
+  await page.goto('/lab/');
+  const links = await page.locator('.open-demo').evaluateAll(els => els.map(a => a.pathname));
+  expect(links).toEqual(['/lab/journal/', '/lab/paths/', catalog]);
+  for (const path of [...links, reader + mla]) {
+    await page.goto(path);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',
+      'https://zhangge.dev' + (path === reader + mla ? mla : '/'));
+    await expect(page.locator('.nav-search')).toBeInViewport({ ratio: 1 });
+    await fitsScreen(page);
+  }
+});
+
+test('journal updates both single-layer estimates and persists the theme', async ({ page }) => {
+  await page.goto('/lab/journal/');
+  await expect(page.locator('.cache-field circle')).toHaveCount(512);
+  await expect(page.locator('.cache-field .latent')).toHaveCount(9);
+  for (const [tokens, mhaSize, mlaSize] of [[32, '2 GiB', '36 MiB'], [4, '256 MiB', '4.5 MiB'], [128, '8 GiB', '144 MiB']]) {
+    const option = page.locator('[data-tokens="' + tokens + '"]');
+    await option.click();
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#mha')).toHaveText(mhaSize);
+    await expect(page.locator('#mla')).toHaveText(mlaSize);
+    await fitsScreen(page);
+  }
+  const before = await page.locator('html').getAttribute('data-theme');
+  await page.click('#mode');
+  await page.click('.read-link');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before);
+  await expect(page.locator('[data-back]')).toHaveAttribute('href', '/lab/journal/');
+  await expect(page.locator('.reader')).toHaveAttribute('data-article', mla);
+});
+
+test('route deep links carry the selected topic and completed steps across the reader', async ({ page }) => {
+  await page.goto('/lab/paths/#speculation');
+  await expect(page.locator('[data-path]:visible')).toHaveAttribute('id', 'speculation');
+  const steps = page.locator('#speculation [data-step]');
+  const count = await steps.count();
+  const second = await steps.nth(1).locator('h4 a').getAttribute('href');
+  await page.click('#speculation [data-start]');
+  await expect(page.locator('[data-back]')).toHaveAttribute('href', /\/lab\/paths\/#speculation$/);
+  await expect(page.locator('.continue:visible .next-reading')).toHaveAttribute('href', second);
+  await page.locator('[data-finish]').click();
+  await page.locator('.continue:visible .route-home').click();
+  await expect(page.locator('#speculation [data-count]')).toHaveText('已读 1 / ' + count);
+  expect(await page.locator('#speculation [data-start]').evaluate(a => a.pathname + a.search)).toBe(second);
+  await page.reload();
+  await expect(steps.first().locator('[data-finish]')).toHaveAttribute('aria-pressed', 'true');
+  await steps.first().locator('[data-finish]').click();
+  await expect(page.locator('#speculation progress')).toHaveJSProperty('value', 0);
+});
+
+test('index fetches text on first use, restores query and supports keyboard navigation', async ({ page }) => {
+  let requests = 0;
+  page.on('request', request => { if (request.url().endsWith('/index.json')) requests++; });
+  await page.goto(catalog);
+  expect(requests).toBe(0);
+  await page.keyboard.press('/');
+  const query = page.locator('#query');
+  await expect(query).toBeFocused();
+  await query.fill('MLA');
+  await expect(page.locator('#result-status')).toHaveText(/^\d+ 篇文章$/);
+  await expect(page.locator('.result h2 a').first()).toHaveAttribute('href', reader + mla);
+  await expect(page.locator('.result mark').first()).toHaveText(/mla/i);
+  await expect(page).toHaveURL(/q=MLA/);
+  expect(requests).toBe(1);
+  await query.press('ArrowDown');
+  await expect(page.locator('.result h2 a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(query).toBeFocused();
+  await query.fill('RoPE');
+  await expect(page.locator('.result h2').first()).toContainText('旋转位置编码');
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(query).toHaveValue('RoPE');
+  await page.locator('.result h2 a').first().click();
+  await page.locator('[data-back]').click();
+  await expect(query).toHaveValue('RoPE');
+});
+
+test('Enter waits for a pending body search and opens its best match', async ({ page }) => {
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**/index.json', async route => { await waiting; await route.continue(); });
+  await page.goto(catalog);
+  await page.fill('#query', 'MLA');
+  await page.press('#query', 'Enter');
+  await expect(page.locator('#result-status')).toContainText('正在检索');
+  release();
+  await expect(page).toHaveURL(new RegExp(reader + mla + '$'));
+});
+
+test('filter state survives reload, with local favorites and a safe empty state', async ({ page }) => {
+  await page.goto(catalog + '?section=ai-fundamentals&duration=medium&sort=shortest');
+  const rows = page.locator('.result');
+  const minutes = await rows.evaluateAll(items => items.map(el => Number(el.dataset.minutes)));
+  expect(minutes.length).toBeGreaterThan(0);
+  expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
+  expect(minutes.every(m => m > 5 && m <= 10)).toBe(true);
+  await rows.first().locator('[data-save]').click();
+  await page.click('#only-saved');
+  await expect(rows).toHaveCount(1);
+  await page.reload();
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('#only-saved')).toHaveAttribute('aria-pressed', 'true');
+  await rows.first().locator('[data-save]').click();
+  await expect(page.locator('.empty')).toContainText('收藏夹还是空的');
+  await page.click('#reset');
+  await page.fill('#query', '<b>not-an-article</b>');
+  await expect(page.locator('.empty')).toContainText('没找到匹配的文章');
+  await page.locator('.queries button').first().click();
+  await expect(page.locator('.empty')).toBeHidden();
+  await fitsScreen(page);
+});
+
+test('a failed full-text request leaves metadata search and a working retry', async ({ page }) => {
+  await page.route('**/index.json', route => route.abort(), { times: 1 });
+  await page.goto(catalog + '?q=MLA');
+  await expect(page.locator('.index-issue')).toBeVisible();
+  await expect(page.locator('.result h2 a').first()).toHaveAttribute('href', reader + mla);
+  await page.click('.index-issue button');
+  await expect(page.locator('.index-issue')).toBeHidden();
+  await expect(page.locator('#result-status')).not.toContainText('正在检索');
+  await expect(page.locator('.index-issue')).toBeHidden();
+});
+
+test('a long outline fits alongside the article or collapses above it, with a saved return point', async ({ page }) => {
+  await page.goto(quantization);
+  await page.evaluate(() => window.MathJax.startup.promise);
+  const toc = page.locator('.toc');
+  const wide = await page.evaluate(() => matchMedia('(min-width: 1080px)').matches);
+  await expect(toc).toHaveJSProperty('open', wide);
+  await expect(page.locator('.post-content')).toBeInViewport();
+  await page.click('.reader [data-save]');
+  await page.click('[data-size="1"]');
+  const size = await page.locator('.post-content').evaluate(e => getComputedStyle(e).fontSize);
+  if (!wide) await toc.locator('summary').click();
+  const section = toc.locator('a').nth(9);
+  const id = await section.evaluate(a => decodeURIComponent(a.hash.slice(1)));
+  await section.click();
+  await expect(toc).toHaveJSProperty('open', wide);
+  await expect.poll(() => page.evaluate(id => document.getElementById(id).getBoundingClientRect().top, id)).toBeGreaterThan(wide ? 0 : 48);
+  await expect(section).toHaveAttribute('aria-current', 'location');
+  await page.goto(catalog);
+  await page.goto(quantization);
+  await expect(page.locator('.post-content')).toHaveCSS('font-size', size);
+  await expect(page.locator('.resume')).toBeVisible();
+  expect(await page.locator('.resume').evaluate(a => decodeURIComponent(a.hash.slice(1)))).toBe(id);
+  await fitsScreen(page);
+});
+
+test('article illustrations can be enlarged with the keyboard and dismissed without losing focus', async ({ page }) => {
+  await page.goto(reader + mla);
+  const source = page.locator('.post-content img').first();
+  await source.focus();
+  await source.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  expect(await dialog.locator('img').getAttribute('src')).toBe(await source.evaluate(img => img.src));
+  await dialog.locator('[data-zoom]').click();
+  await expect(dialog.locator('.image-pane')).toHaveClass(/natural/);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(source).toBeFocused();
+});
+
+test('Word from a preview keeps the canonical URL and excludes code controls', async ({ page }) => {
+  const path = '/model-inference/model-parallelism-deployment/';
+  await page.goto(reader + path + '?path=serving');
+  await expect(page.locator('.copy-source').first()).toBeAttached();
+  const { document, files } = await downloadDocx(page);
+  expect(document).toContain('https://zhangge.dev' + path);
+  expect(document).not.toContain('/lab/read/');
+  expect(document).not.toContain('复制代码');
+  const { drawings } = await inspectDocx(page, files);
+  expect(drawings.filter(image => image.name.startsWith('公式：'))).toHaveLength(3);
+});
+
+test('templates expose the article list, route links and text without JavaScript', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
+  try {
+    await page.goto('/lab/paths/');
+    await expect(page.locator('[data-path]:visible')).toHaveCount(6);
+    await page.goto(catalog);
+    await expect(page.locator('.result').first()).toBeVisible();
+    await expect(page.locator('#query')).toBeHidden();
+    await page.goto(reader + mla);
+    await expect(page.locator('h1')).toHaveText('Multi-Head Latent Attention');
+    await expect(page.locator('.post-content')).toBeVisible();
+    await expect(page.locator('[data-docx-download]')).toBeHidden();
+  } finally {
+    await page.close();
+  }
+});
