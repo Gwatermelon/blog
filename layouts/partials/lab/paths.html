@@ -1,0 +1,60 @@
+{{- $routes := partialCached "lab/routes.html" . "routes" -}}
+<div class="wrap paths">
+  <div class="path-sidebar">
+    <h1>专题路线</h1>
+    <details class="route-picker" open>
+      <summary>选择专题 <strong data-current-path>{{ (index $routes 0).name }}</strong>{{ partial "lab/icon.html" "down" }}</summary>
+      <nav aria-label="选择专题">
+        {{- range $i, $route := $routes }}
+        <a href="#{{ $route.id }}" data-route="{{ $route.id }}">
+          <span class="route-index">{{ printf "%02d" (add $i 1) }}</span>
+          <span><b>{{ $route.name }}</b><small>{{ len $route.steps }} 篇 · {{ $route.minutes }} 分钟</small></span>
+          {{ partial "lab/icon.html" "next" }}
+        </a>
+        {{- end }}
+      </nav>
+    </details>
+    <p class="path-note js-only">阅读进度仅保存在此浏览器。</p>
+  </div>
+  <div class="path-panes">
+    {{- range $i, $route := $routes }}
+    <section id="{{ $route.id }}" class="path-pane" data-path="{{ $route.id }}" aria-labelledby="heading-{{ $route.id }}">
+      <header class="path-cover">
+        <div class="cover-copy">
+          <div class="overline">路线 {{ printf "%02d" (add $i 1) }} <span>/</span> {{ $route.name }}</div>
+          <h2 id="heading-{{ $route.id }}" tabindex="-1">{{ $route.headline }}</h2>
+          <p>{{ $route.intro }}</p>
+          <div class="route-actions">
+            {{- $start := ((index $route.steps 0).post.OutputFormats.Get "reader").RelPermalink }}
+            <a href="{{ $start }}?path={{ $route.id }}" data-start><span>从第一篇读起</span>{{ partial "lab/icon.html" "arrow" }}</a>
+            <span>{{ len $route.steps }} 篇 · 约 {{ $route.minutes }} 分钟</span>
+          </div>
+        </div>
+        {{ partial "lab/route-art.html" $route.id }}
+      </header>
+      <div class="path-progress">
+        <h3>阅读顺序</h3>
+        <div class="js-only">
+          <progress aria-label="已读篇数" max="{{ len $route.steps }}" value="0"></progress>
+          <span data-count aria-live="polite">已读 0 / {{ len $route.steps }}</span>
+        </div>
+      </div>
+      <ol class="steps" role="list">
+      {{- range $j, $step := $route.steps -}}
+        {{- $post := $step.post }}
+        <li data-step="{{ $post.RelPermalink }}">
+          <div class="step-marker" aria-hidden="true"><span>{{ add $j 1 }}</span>{{ partial "lab/icon.html" "check" }}</div>
+          <div class="step-copy">
+            <div class="step-info">{{ $post.CurrentSection.Title }}<span>·</span>{{ $post.ReadingTime }} 分钟</div>
+            <h4><a href="{{ ($post.OutputFormats.Get "reader").RelPermalink }}?path={{ $route.id }}">{{ $post.Title }}</a></h4>
+            <p>{{ $step.question }}</p>
+          </div>
+          {{ partial "lab/finish.html" $post }}
+        </li>
+      {{- end }}
+      </ol>
+    </section>
+    {{- end }}
+    <p class="mobile-note js-only">阅读进度仅保存在此浏览器。</p>
+  </div>
+</div>

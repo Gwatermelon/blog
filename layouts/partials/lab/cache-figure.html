@@ -1,0 +1,40 @@
+{{- /* Each point represents 64 scalars per token. The first 9 are the MLA budget. */ -}}
+<figure class="cache-figure">
+  <figcaption>
+    <span><b>01</b> 单层 KV Cache</span>
+    <div class="length-options" role="group" aria-label="上下文长度，单位为 token">
+      {{- range slice 4 32 128 }}
+      <button type="button" class="js-only" data-tokens="{{ . }}" aria-pressed="{{ eq . 32 }}">{{ . }}K</button>
+      {{- end }}
+      <span class="no-js">32K tokens</span>
+    </div>
+  </figcaption>
+  <svg class="cache-field" viewBox="0 0 520 226" role="img" aria-label="每个点表示单层每 token 的 64 个缓存元素。MHA 共 512 个点，MLA 相当于其中的 9 个点。">
+    <defs>
+      <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+        <path d="M20 0H0V20" fill="none" stroke="currentColor" stroke-opacity=".08"/>
+      </pattern>
+    </defs>
+    <path fill="url(#grid)" d="M0 0h520v226H0z"/>
+    <g class="crosshairs" stroke="currentColor" opacity=".4">
+      <path d="M0 6h12M6 0v12M508 6h12M514 0v12M0 220h12M6 214v12M508 220h12M514 214v12"/>
+    </g>
+    {{- range $row := seq 0 15 -}}
+      {{- range $col := seq 0 31 -}}
+        {{- $x := add 29 (mul $col 14.35) (mul $row 1.16) }}
+        {{- $wave := mul 37 (math.Sin (add (mul $col 0.23) (mul $row 0.082) 0.35)) }}
+        {{- $y := add 53 (mul $row 7.9) $wave }}
+        <circle cx="{{ printf "%.1f" $x }}" cy="{{ printf "%.1f" $y }}" {{ if and (lt $col 3) (lt $row 3) }}class="latent" r="3.8"{{ else }}r="2.4"{{ end }}/>
+      {{- end -}}
+    {{- end }}
+  </svg>
+  <div class="estimates" aria-live="polite" aria-atomic="true">
+    <span><i></i>MHA <b id="mha">2 GiB</b></span>
+    <span><i></i>MLA <b id="mla">36 MiB</b></span>
+  </div>
+  <details class="calculation">
+    <summary>BF16 · 单序列估算 <span>计算依据 {{ partial "lab/icon.html" "down" }}</span></summary>
+    <p>每个点代表单层、每个 token 的 64 个元素。按 <a href="https://arxiv.org/html/2405.04434v5#S2.T1">DeepSeek-V2 表 1</a> 的口径，同头数与头维度的 MHA 需 2 × 128 × 128 个元素（全部 512 点），MLA 需 512 + 64 个元素（橙色 9 点）。</p>
+    <p>每个元素按 2 字节计算，1K = 1,024 tokens。只比较缓存张量，不计分配开销、模型权重和其他层。</p>
+  </details>
+</figure>

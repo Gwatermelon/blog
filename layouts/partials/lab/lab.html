@@ -1,0 +1,39 @@
+{{- $routes := partialCached "lab/routes.html" . "routes" -}}
+{{- $example := site.GetPage "/model-inference/model-quantization-fundamentals" -}}
+{{- $entries := slice
+  (dict "id" "journal" "letter" "A" "name" "最新手记" "title" "这周有什么值得读？" "text" "把一篇文章放到首页中央。切换上下文长度，看单层 KV Cache 的占用怎么变。" "shortcut" "/lab/journal/#latest" "label" "直接看近期更新")
+  (dict "id" "paths" "letter" "B" "name" "专题路线" "title" "想弄懂一个问题" "text" "从一个问题出发，按顺序读几篇。每篇配一个具体问题，读完就能接着看下一篇。" "shortcut" "/lab/paths/#speculation" "label" "试读投机解码路线")
+  (dict "id" "catalog" "letter" "C" "name" "文章索引" "title" "之前在哪篇见过？" "text" "按术语、栏目和阅读时间找文章。试试短缩写，看看命中的上下文，再把筛选结果分享出去。" "shortcut" "/lab/catalog/?q=MLA" "label" "搜索 MLA")
+-}}
+<div class="wrap proposals">
+  <header class="intro">
+    <div>
+      <div class="overline"><i></i> ZHANGGE.DEV <span>/</span> 阅读提案</div>
+      <h1>同一批笔记，三种读法</h1>
+      <p>{{ len .posts }} 篇文章，{{ len $routes }} 条专题路线。选一个入口，看看你更喜欢从哪里开始。</p>
+    </div>
+    <a href="{{ .page.Permalink }}" class="compare">对照原版首页 {{ partial "lab/icon.html" "out" }}</a>
+  </header>
+  <div class="proposals-grid">
+    {{- range $entries }}
+    <section class="proposal demo-{{ .id }}">
+      <a class="open-demo" href="/lab/{{ .id }}/" aria-label="打开方案 {{ .letter }} · {{ .name }}">
+        {{ partial "lab/miniature.html" .id }}
+        <h2><span>{{ .letter }}</span> {{ .name }} {{ partial "lab/icon.html" "arrow" }}</h2>
+      </a>
+      <h3>{{ .title }}</h3>
+      <p>{{ .text }}</p>
+      <a href="{{ .shortcut | safeURL }}" class="text-link">{{ .label }} {{ partial "lab/icon.html" "out" }}</a>
+    </section>
+    {{- end }}
+  </div>
+  <section class="shared-reader">
+    <div class="book" aria-hidden="true">{{ partial "lab/icon.html" "toc" }}</div>
+    <div>
+      <h2>试读一篇长文</h2>
+      <p>三版共用同一个阅读页。在手机上点开目录，在电脑上试试侧栏。收藏后可以回到上次读到的小节。</p>
+    </div>
+    <a href="{{ ($example.OutputFormats.Get "reader").RelPermalink }}">{{ $example.Title }} {{ partial "lab/icon.html" "arrow" }}</a>
+  </section>
+  <p class="local-note">草稿预览 · 收藏、阅读进度和显示偏好仅保存在当前浏览器。</p>
+</div>

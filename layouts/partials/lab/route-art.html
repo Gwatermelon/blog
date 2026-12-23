@@ -1,0 +1,64 @@
+<svg class="path-art" viewBox="0 0 250 240" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g opacity=".45">
+    <path d="M8 16h12M14 10v12m216-6h12m-6-6v12M8 224h12m-6-6v12m216-6h12m-6-6v12"/>
+  </g>
+  {{- if eq . "cache" -}}
+    <path d="M29 77v85m96-134v84m96-35v85m-96-37v87" stroke-dasharray="2 4"/>
+    {{- range $offset := slice 84 56 28 0 }}
+    <g transform="translate(0,{{ $offset }})">
+      <path d="m29 77 96 48 96-48v7l-96 48-96-48z" fill="#326358"/>
+      <path d="m29 77 96-48 96 48-96 48z" fill="#164438"/>
+      <path d="m53 65 96 48m-72-60 96 48M101 41l96 48M53 89l96-48m-72 60 96-48m-72 60 96-48" opacity=".36"/>
+      <path d="m101 65 24-12 24 12-24 12z" fill="#abf4b4"/>
+    </g>
+    {{- end }}
+    <path d="M125 65v84" stroke="#d8ffd1" stroke-dasharray="3 5"/>
+  {{- else if eq . "speculation" -}}
+    <path d="M26 121h34l38-57h35l36-31h47M133 64l36 28h47M60 121l38 56h35l36-28h47m-83 28 36 30h47" opacity=".6" stroke-dasharray="4 5"/>
+    <path d="M26 121h34l38-57h35l36 28h47" stroke-width="3"/>
+    {{- range slice "26,121" "98,64" "169,92" "216,92" }}
+      <g transform="translate({{ . }})"><circle r="12" fill="#abf4b4"/><path d="m-5 0 3.5 4L5-4" stroke="#164438" stroke-width="2.5"/></g>
+    {{- end }}
+    {{- range slice "98,177" "169,33" "216,33" "169,149" "216,149" "169,207" "216,207" }}
+      <g transform="translate({{ . }})"><circle r="10" fill="#164438" opacity=".8"/></g>
+    {{- end }}
+  {{- else if eq . "transformer" -}}
+    {{- range $offset := slice 0 70 }}
+      <g transform="translate(0,{{ $offset }})">
+        <rect x="65" y="55" width="120" height="51" rx="4" fill="#164438"/>
+        <path d="M125 106v19M120 112l5-6 5 6M125 116H42V45h83V27M120 34l5-7 5 7M125 45v10"/>
+        {{- range $x := seq 78 15 168 }}
+        <rect x="{{ $x }}" y="66" width="6" height="27" fill="#abf4b4"/>
+        {{- end }}
+      </g>
+    {{- end }}
+    <path d="M125 195v17m-59-5h118" stroke-dasharray="3 5"/>
+  {{- else if eq . "context" -}}
+    <circle cx="121" cy="120" r="91" opacity=".5" stroke-dasharray="3 4"/>
+    <circle cx="121" cy="120" r="61" opacity=".64"/>
+    <path d="M15 120h216M121 14v212" opacity=".45"/>
+    {{- range $angle := seq 0 30 330 }}
+    <g transform="rotate({{ $angle }} 121 120)">
+      <path d="M121 29v8"/>
+      <circle cx="121" cy="59" r="3" fill="#abf4b4"/>
+    </g>
+    {{- end }}
+    <path d="M121 120l45.5-78.8M121 120l78.8 45.5" stroke-width="2.5"/>
+    <path d="M136 94a30 30 0 0 1 11 41l-26-15z" fill="#abf4b4"/>
+    <circle cx="166.5" cy="41.2" r="7" fill="#abf4b4"/><circle cx="199.8" cy="165.5" r="7" fill="#abf4b4"/>
+  {{- else if eq . "serving" -}}
+    <path d="M65 65h120v110H65zM65 65l120 110M185 65 65 175" stroke-dasharray="6 5"/>
+    {{- range slice "65,65" "185,65" "65,175" "185,175" }}
+    <g transform="translate({{ . }})">
+      <rect x="-24" y="-24" width="48" height="48" rx="4" fill="#164438"/>
+      <rect x="-14" y="-14" width="28" height="28" fill="#abf4b4"/>
+      {{- range $angle := slice 0 90 180 270 }}<path transform="rotate({{ $angle }})" d="M-16 24v9m8-9v9m8-9v9m8-9v9m8-9v9"/>{{ end }}
+    </g>
+    {{- end }}
+    <circle cx="125" cy="120" r="7" fill="#abf4b4"/>
+  {{- else -}}
+    <path d="M25 198h202M25 42v156M25 160h202M25 122h202M25 84h202M25 46h202" opacity=".4" stroke-dasharray="3 5"/>
+    <path d="M25 178C58 170 110-52 154 92s64 54 73 29" stroke-width="2.5"/>
+    <path d="M25 160h23v-38h19V84h22V46h56v38h13v38h13v38h45v-38h11" stroke="#e4ffc1" stroke-width="2" stroke-dasharray="5 4"/>
+  {{- end }}
+</svg>

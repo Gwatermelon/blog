@@ -1,0 +1,24 @@
+<header class="mast wrap">
+  <a class="wordmark" href="/lab/" aria-label="GZ Ge Zhang 技术笔记 · 阅读提案">
+    <span class="monogram">GZ</span>
+    <span class="brand">Ge Zhang<span>技术笔记</span></span>
+  </a>
+  <nav class="main-nav" aria-label="主导航">
+    {{- $current := . -}}
+    {{- range slice (slice "journal" "最新" "手记") (slice "paths" "专题" "路线") (slice "catalog" "文章" "索引") }}
+    <a href="/lab/{{ index . 0 }}/" {{ if eq $current (index . 0) }}aria-current="page"{{ end }}>
+      {{- if eq (index . 0) "catalog" }}<span>{{ index . 1 }}</span>{{ index . 2 }}
+      {{- else }}{{ index . 1 }}<span>{{ index . 2 }}</span>{{ end -}}
+    </a>
+    {{- end }}
+  </nav>
+  <div class="mast-tools">
+    <a class="tool nav-search" href="/lab/catalog/?focus=1" aria-label="搜索文章" title="搜索文章 (⌘ / Ctrl + K)" aria-keyshortcuts="Meta+k Control+k">
+      {{ partial "lab/icon.html" "search" }}<kbd>⌘ K</kbd>
+    </a>
+    <a class="tool saved-link js-only" href="/lab/catalog/?saved=1" aria-label="我的收藏" title="我的收藏">{{ partial "lab/icon.html" "save" }}</a>
+    <button type="button" class="tool js-only" id="mode" aria-label="切换深浅主题" title="切换深浅主题">
+      {{ partial "lab/icon.html" "moon" }}{{ partial "lab/icon.html" "sun" }}
+    </button>
+  </div>
+</header>

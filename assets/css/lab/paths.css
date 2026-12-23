@@ -1,0 +1,147 @@
+:root {
+  --page: #f8faf7; --ink: #122d28; --sub: #526762; --line: #d4dfd9;
+  --tone: #e4f1e9; --accent: #086a4b;
+}
+:root[data-theme="dark"] {
+  --page: #0f1917; --panel: #162320; --ink: #e6f3ec; --sub: #a5bdb3;
+  --line: #30433b; --tone: #1b382f; --accent: #94e6b9;
+}
+.paths {
+  display: grid; grid-template-columns: 242px minmax(0, 1fr);
+  align-items: start; gap: clamp(34px, 5vw, 76px); margin-top: 48px;
+}
+.path-sidebar { position: sticky; top: 24px; }
+.path-sidebar h1 { font-size: 28px; letter-spacing: -.03em; margin-bottom: 24px; }
+.route-picker summary, .mobile-note { display: none; }
+.route-picker nav { display: grid; gap: 4px; }
+.route-picker a {
+  display: grid; grid-template-columns: 26px 1fr 18px; align-items: center; gap: 10px;
+  padding: 15px 15px 15px 18px; border-radius: 9px;
+}
+.route-index { font: 13px var(--mono); color: var(--sub); align-self: start; padding-top: 5px; }
+.route-picker b { display: block; line-height: 1.5; font-size: 16px; font-weight: 650; }
+.route-picker small, .path-note, .mobile-note { color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums; }
+.route-picker .i-next { width: 16px; opacity: 0; }
+.route-picker a:hover { background: color-mix(in srgb, var(--tone) 65%, transparent); }
+.route-picker [aria-current] { background: var(--tone); color: var(--accent); }
+.route-picker [aria-current] .route-index { color: var(--accent); }
+.route-picker [aria-current] .i-next, .route-picker a:hover .i-next { opacity: 1; }
+.path-note, .mobile-note { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.path-pane { scroll-margin-block-start: 148px; }
+:root:not(.js) .path-pane { margin-bottom: 62px; }
+.path-cover {
+  overflow: hidden; position: relative; isolation: isolate; padding: clamp(30px, 3vw, 46px);
+  display: grid; grid-template-columns: minmax(0, 1fr) 28%; align-items: center; gap: 22px;
+  border-radius: 16px; color: #f6fff9; background-color: #103e35;
+}
+.path-cover::before {
+  content: ""; position: absolute; z-index: -1; inset: 0;
+  background-image: linear-gradient(90deg, #86bba327 1px, transparent 1px), linear-gradient(#86bba327 1px, transparent 1px);
+  background-size: 24px 24px; mask-image: linear-gradient(90deg, transparent 20%, #000);
+}
+.cover-copy { position: relative; z-index: 1; }
+.cover-copy .overline { display: flex; align-items: center; gap: 12px; color: #a7f0c0; letter-spacing: .07em; text-transform: none; }
+.cover-copy .overline span { color: #7ba699; }
+.cover-copy h2 { font-size: clamp(28px, 2.5vw, 36px); line-height: 1.36; margin: 16px 0 12px; letter-spacing: -.035em; }
+.cover-copy h2:focus { outline: none; }
+.cover-copy > p { max-width: 33em; color: #d0e5db; font-size: 15px; line-height: 1.85; }
+.route-actions { display: flex; flex-wrap: wrap; align-items: center; margin-top: 25px; gap: 12px 18px; }
+.route-actions a {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 15px;
+  padding: 12px 18px; min-height: 46px; background: #b0f5b9; color: #153a2b;
+  border-radius: 7px; font-size: 15px; font-weight: 650; line-height: 1.3;
+}
+.route-actions a:hover { background: #d0ffd5; }
+.route-actions a:focus-visible { outline-color: #b0f5b9; }
+.route-actions > span { color: #d0e5db; font-size: 14px; }
+.path-art { color: #b0f5b9; width: 100%; }
+.path-progress { display: flex; justify-content: space-between; align-items: center; margin: 36px 0 6px; gap: 12px; }
+.path-progress h3 { font-size: 20px; }
+.path-progress > div { display: flex; align-items: center; gap: 13px; font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.path-progress progress { appearance: none; width: 128px; height: 6px; overflow: hidden; background-color: var(--line); border: 0; border-radius: 6px; accent-color: var(--accent); }
+.path-progress progress::-webkit-progress-bar { background: var(--line); }
+.path-progress progress::-webkit-progress-value { background: var(--accent); }
+.path-progress progress::-moz-progress-bar { background: var(--accent); }
+.steps { list-style: none; }
+.steps li {
+  position: relative; display: grid; align-items: start; gap: 18px;
+  grid-template-columns: 36px minmax(0, 1fr) auto; padding: 25px 0;
+}
+.steps li:not(:last-child)::before {
+  content: ""; position: absolute; inset: 60px auto -26px 17px;
+  border-left: 2px dotted var(--line);
+}
+.steps li:not(:last-child)::after {
+  content: ""; position: absolute; inset: auto 0 0 54px; height: 1px; background: var(--line);
+}
+.step-marker {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  color: var(--accent); font: 600 15px/1 var(--mono);
+  border: 1px solid var(--line); background: var(--panel); border-radius: 50%;
+}
+.done .step-marker { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.step-marker .icon, .done .step-marker span { display: none; }
+.done .step-marker .icon { display: block; stroke-width: 2.5px; }
+.step-info { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); }
+.step-copy h4 { margin: 5px 0 6px; font-size: 21px; line-height: 1.48; letter-spacing: -.02em; }
+.step-copy h4 a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.step-copy p { font-size: 15px; color: var(--sub); line-height: 1.75; }
+.finish {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35em;
+  border: 1px solid var(--line); min-width: 101px; min-height: 38px; padding: 7px 10px;
+  font-weight: 550; font-size: 13px; border-radius: 7px; color: var(--sub); align-self: center;
+}
+.finish:hover { border-color: var(--accent); color: var(--accent); }
+.finish[aria-pressed="true"] { background: var(--tone); color: var(--accent); border-color: transparent; }
+@media (max-width: 1100px) {
+  .paths { grid-template-columns: 216px minmax(0, 1fr); gap: 32px; margin-top: 36px; }
+  .route-picker a { padding: 13px 8px 13px 12px; gap: 6px; }
+  .path-cover { grid-template-columns: minmax(0, 1fr) 24%; gap: 12px; }
+  .path-art { width: 114%; margin-left: -4%; }
+  .cover-copy h2 { font-size: 26px; }
+  .step-copy h4 { font-size: 19px; }
+  .steps li { gap: 14px; }
+}
+@media (max-width: 850px) {
+  .paths { display: block; margin-top: 24px; }
+  .path-sidebar { position: static; }
+  .path-sidebar h1 { font-size: 24px; margin-bottom: 15px; }
+  .path-note { display: none; }
+  .mobile-note { display: block; }
+  .route-picker { margin-bottom: 18px; border: 1px solid var(--line); border-radius: 9px; }
+  .route-picker summary { display: flex; align-items: center; min-height: 46px; list-style: none; padding: 10px 14px; font-size: 14px; color: var(--sub); gap: 12px; }
+  .route-picker summary::-webkit-details-marker { display: none; }
+  .route-picker summary strong { color: var(--ink); margin-left: auto; font-size: 15px; }
+  .route-picker[open] .i-down { transform: rotate(180deg); }
+  .route-picker nav { padding: 6px; border-top: 1px solid var(--line); }
+  .route-picker a { padding: 11px; grid-template-columns: 24px 1fr 16px; }
+  .route-index { padding-top: 2px; }
+  .route-picker a > span:nth-child(2) { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; justify-content: space-between; }
+  .route-picker b { font-size: 15px; }
+  .path-pane { scroll-margin-block-start: 220px; }
+  .path-progress { margin-top: 26px; }
+  .path-progress progress { width: 90px; }
+  .steps li { padding-block: 22px; }
+  .steps li:not(:last-child)::before { top: 56px; bottom: -23px; }
+}
+@media (max-width: 620px) {
+  .path-cover { display: block; padding: 24px 22px; border-radius: 12px; }
+  .path-art { position: absolute; right: 11px; top: 10px; width: 62px; margin: 0; }
+  .cover-copy .overline { min-height: 31px; padding-right: 40px; }
+  .cover-copy h2 { margin-top: 15px; font-size: clamp(23px, 5.8vw, 28px); line-height: 1.36; }
+  .cover-copy > p { line-height: 1.76; font-size: 14px; }
+  .route-actions { gap: 10px 13px; margin-top: 20px; }
+  .route-actions a { padding: 10px 14px; font-size: 14px; min-height: 42px; gap: 10px; }
+  .route-actions > span { font-size: 13px; }
+  .path-progress h3 { font-size: 18px; }
+  .path-progress > div { font-size: 13px; }
+  .path-progress progress { width: 72px; }
+  .steps li { grid-template-columns: 30px minmax(0, 1fr); gap: 8px 12px; padding-block: 20px; }
+  .step-marker { width: 30px; height: 30px; font-size: 13px; }
+  .step-info { min-height: 30px; padding-right: 86px; flex-wrap: wrap; gap: 2px 5px; }
+  .step-copy h4 { margin-top: 6px; font-size: 18px; }
+  .step-copy p { font-size: 14px; }
+  .steps li:not(:last-child)::before { inset: 50px auto -21px 14px; }
+  .steps li:not(:last-child)::after { left: 42px; }
+  .finish { position: absolute; right: -4px; top: 16px; min-width: 78px; min-height: 38px; padding: 7px 5px; font-size: 12px; }
+}

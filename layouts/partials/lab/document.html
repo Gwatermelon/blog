@@ -1,0 +1,60 @@
+{{- $view := .view -}}
+{{- $page := .page -}}
+{{- $title := index (dict "lab" "阅读提案" "journal" "最新手记" "paths" "专题路线" "catalog" "文章索引" "reader" $page.Title) $view -}}
+{{- $posts := where site.RegularPages "Type" "in" site.Params.mainSections -}}
+{{- $posts = where $posts "Params.hiddenInHomeList" "!=" true -}}
+{{- $posts = where $posts "Draft" "!=" true -}}
+<!doctype html>
+<html lang="zh-CN" data-view="{{ $view }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ $title }} · {{ site.Title }}</title>
+  <meta name="description" content="{{ $page.Description | default site.Params.description }}">
+  <link rel="canonical" href="{{ $page.Permalink }}">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="alternate" type="application/rss+xml" title="{{ site.Title }}" href="/index.xml">
+  <script>
+    (() => {
+      const root = document.documentElement;
+      let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      try {
+        const saved = localStorage.getItem('gz-lab-theme');
+        if (saved === 'light' || saved === 'dark') theme = saved;
+      } catch {}
+      root.dataset.theme = theme;
+      root.classList.add('js');
+    })();
+  </script>
+  {{- $styles := slice (resources.Get "css/lab/base.css") -}}
+  {{- if eq $view "reader" }}
+    {{- $styles = $styles | append (resources.Get "css/core/license.css") (resources.Get "css/common/md-content.css") (resources.Get "css/includes/chroma-styles.css") (resources.Get "css/includes/chroma-mod.css") (resources.Get "css/extended/math.css") }}
+    {{- partial "extend_head.html" $page }}
+  {{- end }}
+  {{- $styles = $styles | append (resources.Get (printf "css/lab/%s.css" $view)) }}
+  {{- $css := $styles | resources.Concat (printf "lab/assets/%s.css" $view) | resources.Minify | fingerprint }}
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+  {{- $script := resources.Get (printf "js/lab/%s.js" $view) | js.Build (dict "targetPath" (printf "lab/assets/%s.js" $view) "minify" true) | fingerprint }}
+  <script defer src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}"></script>
+</head>
+<body id="top">
+  <a href="#main" class="skip">跳到正文</a>
+  {{- partial "lab/nav.html" $view }}
+  <main id="main" tabindex="-1">
+    {{- partial (printf "lab/%s.html" $view) (dict "page" $page "posts" $posts.ByDate.Reverse) }}
+  </main>
+  <footer class="site-foot wrap">
+    <a class="signature" href="/lab/">{{ partial "lab/icon.html" "grid" }} 阅读提案</a>
+    <span>© {{ now.Year }} Ge Zhang</span>
+    <nav aria-label="更多链接">
+      <a href="/about/">关于</a>
+      <a href="/todo/">Todo</a>
+      <a href="/index.xml">RSS</a>
+      <a href="https://github.com/{{ site.Params.githubContributions.username }}">GitHub</a>
+      <a href="/">原版首页</a>
+    </nav>
+  </footer>
+  <div id="notice" role="status" aria-live="polite"></div>
+</body>
+</html>

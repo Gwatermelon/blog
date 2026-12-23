@@ -30,12 +30,13 @@
 
     const progressBar = progress.firstElementChild;
     const tocInner = toc.querySelector('.inner');
-    const desktopQuery = window.matchMedia('(min-width: 1360px)');
+    const desktopQuery = window.matchMedia(toc.dataset.sidebar || '(min-width: 1360px)');
+    const currentLabel = toc.querySelector('[data-current-heading]');
     let activeId = '';
     let frameRequested = false;
 
     const syncTocMode = () => {
-      if (desktopQuery.matches) toc.open = true;
+      if (desktopQuery.matches || toc.dataset.sidebar) toc.open = desktopQuery.matches;
     };
 
     const revealActiveLink = (link) => {
@@ -65,6 +66,7 @@
 
       link.classList.add('is-active');
       link.setAttribute('aria-current', 'location');
+      if (currentLabel) currentLabel.textContent = link.getAttribute('aria-label') || link.textContent;
 
       let parent = link.closest('li');
       while (parent && toc.contains(parent)) {

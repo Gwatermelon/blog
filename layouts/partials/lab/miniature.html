@@ -1,0 +1,42 @@
+<div class="mini" aria-hidden="true">
+  <div class="mini-page">
+    <div class="mini-bar"><b>GZ</b><i></i><i></i><i></i></div>
+    {{- if eq . "journal" }}
+    <div class="mini-journal">
+      <div>
+        <small>• &nbsp;精选手记</small>
+        <b>Multi-Head<br>Latent Attention</b>
+        <em></em>
+      </div>
+      <svg viewBox="0 0 140 110" fill="currentColor" aria-hidden="true">
+        {{- range $row := seq 0 9 -}}
+          {{- range $col := seq 0 17 -}}
+          {{- $x := add 4 (mul $col 7.2) (mul $row .9) }}
+          {{- $y := add 32 (mul $row 4.8) (mul 19 (math.Sin (add (mul .33 $col) (mul .14 $row) .1))) }}
+          <circle cx="{{ printf "%.1f" $x }}" cy="{{ printf "%.1f" $y }}" r="1.45" {{ if and (lt $col 3) (lt $row 3) }}fill="#d85528"{{ end }}/>
+          {{- end -}}
+        {{- end }}
+      </svg>
+    </div>
+    <div class="mini-foot"><i></i><i></i></div>
+    {{- else if eq . "paths" }}
+    <div class="mini-paths">
+      <div class="mini-rail"><b>专题路线</b><i></i><i></i><i></i><i></i></div>
+      <div class="mini-feature">
+        <div class="mini-cover">
+          <div><small>01 / KV Cache</small><b>长上下文的显存<br>都去哪了？</b></div>
+          {{ partial "lab/route-art.html" "cache" }}
+        </div>
+        <div class="mini-foot"><i></i><i></i></div>
+        <div class="mini-foot"><i></i><i></i></div>
+      </div>
+    </div>
+    {{- else }}
+    <div class="mini-catalog">
+      <div><b>文章索引</b><small>{{ partial "lab/icon.html" "search" }}&nbsp; MLA</small></div>
+      <div><em></em><em></em><em></em></div>
+      {{- range seq 4 }}<div class="mini-line"><i></i><i></i><i></i>{{ partial "lab/icon.html" "save" }}</div>{{ end }}
+    </div>
+    {{- end }}
+  </div>
+</div>

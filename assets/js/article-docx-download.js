@@ -48,7 +48,8 @@ import { prepareMath } from './docx-math.js';
     }
     builder.addTitle(title);
     if (description) builder.addSubtitle(description);
-    builder.addMeta(`来源：${location.href.split('#')[0]}`);
+    const source = document.querySelector('link[rel="canonical"]')?.href || location.href.split('#')[0];
+    builder.addMeta(`来源：${source}`);
     builder.addSpacing();
     for (const child of [...content.children]) await builder.addBlock(child);
     return builder.package();
@@ -113,7 +114,8 @@ import { prepareMath } from './docx-math.js';
       }
 
       if (tag === 'pre') {
-        const text = (element.innerText || element.textContent || '').replace(/\n{3,}/g, '\n\n').trimEnd();
+        const code = element.querySelector('code') || element;
+        const text = (code.innerText || code.textContent || '').replace(/\n{3,}/g, '\n\n').trimEnd();
         if (text) this.body.push(paragraph([run(text, { font: 'Consolas', size: 18 })], { style: 'CodeBlock' }));
         return;
       }

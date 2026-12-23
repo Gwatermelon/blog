@@ -1,0 +1,95 @@
+{{- $posts := .posts -}}
+{{- $sections := slice -}}
+{{- range site.Params.mainSections -}}
+  {{- $items := where $posts "Section" . -}}
+  {{- if gt (len $items) 0 -}}
+    {{- $sections = $sections | append (dict "id" . "name" (index $items 0).CurrentSection.Title "count" (len $items)) -}}
+  {{- end -}}
+{{- end -}}
+<div class="wrap catalog">
+  <header class="catalog-head">
+    <h1>文章索引<span>{{ len $posts }}</span></h1>
+    <form class="lookup js-only" role="search" action="/lab/catalog/">
+      {{ partial "lab/icon.html" "search" }}
+      <input id="query" name="q" type="search" aria-label="搜索标题、标签或正文" placeholder="搜索标题、标签或正文" maxlength="96" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <button class="tool" id="clear-query" type="button" aria-label="清空关键词" hidden>{{ partial "lab/icon.html" "close" }}</button>
+      <kbd aria-hidden="true">/</kbd>
+    </form>
+  </header>
+  <noscript>下面列出了全部文章。也可以用浏览器的页内查找搜索标题。</noscript>
+  <div class="facets js-only">
+    <div class="sections" role="group" aria-label="按栏目筛选">
+      <button type="button" data-section="" aria-pressed="true">全部</button>
+      {{- range $sections }}
+      <button type="button" data-section="{{ .id }}" aria-pressed="false">{{ .name }}<span>{{ .count }}</span></button>
+      {{- end }}
+    </div>
+    <label class="select-field section-picker">
+      <select id="section" aria-label="按栏目筛选">
+        <option value="">全部栏目</option>
+        {{- range $sections }}<option value="{{ .id }}">{{ .name }}</option>{{ end -}}
+      </select>
+      {{ partial "lab/icon.html" "down" }}
+    </label>
+    <div class="options">
+      <label class="select-field">
+        <select id="duration" aria-label="阅读时长">
+          <option value="">阅读时长</option>
+          <option value="short">≤ 5 分钟</option>
+          <option value="medium">6–10 分钟</option>
+          <option value="long">超过 10 分钟</option>
+        </select>
+        {{ partial "lab/icon.html" "down" }}
+      </label>
+      <button class="favorites" type="button" aria-pressed="false" id="only-saved">
+        {{ partial "lab/icon.html" "save" }}<span>收藏</span>
+      </button>
+    </div>
+  </div>
+  <div class="result-tools js-only">
+    <div class="count-wrap">
+      <span id="result-status" role="status" aria-atomic="true">{{ len $posts }} 篇文章</span>
+      <button id="reset" type="button" hidden>清除筛选</button>
+    </div>
+    <label class="select-field order">
+      <select id="sort" aria-label="排序方式">
+        <option value="">默认排序</option>
+        <option value="newest">最新发布</option>
+        <option value="shortest">用时最短</option>
+        <option value="oldest">最早发布</option>
+      </select>
+      {{ partial "lab/icon.html" "down" }}
+    </label>
+  </div>
+  <div class="index-issue" hidden>
+    <span>正文索引暂时不可用，仍可搜索标题、标签和摘要。</span>
+    <button type="button" class="text-link">重新加载</button>
+  </div>
+  <div class="col-labels row-grid" aria-hidden="true">
+    <span>发布日期</span><span>文章标题</span><span>栏目</span><span>阅读时间</span><span class="js-only">收藏</span>
+  </div>
+  <ul class="results" role="list" aria-label="文章列表">
+    {{- range $posts }}
+    <li class="result row-grid" data-key="{{ .RelPermalink }}" data-channel="{{ .Section }}" data-minutes="{{ .ReadingTime }}" data-tags="{{ delimit .Params.tags "|" }}">
+      <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006.01.02" }}</time>
+      <div class="result-copy">
+        <h2><a href="{{ (.OutputFormats.Get "reader").RelPermalink }}">{{ .Title }}</a></h2>
+        <p hidden>{{ .Summary | plainify | htmlUnescape }}</p>
+      </div>
+      <span class="channel">{{ .CurrentSection.Title }}</span>
+      <span class="minutes">{{ .ReadingTime }} 分钟</span>
+      {{ partial "lab/save.html" . }}
+    </li>
+    {{- end }}
+  </ul>
+  <div class="empty" hidden>
+    <h2>没找到匹配的文章</h2>
+    <p>可以少用一个关键词，或换个常用术语。</p>
+    <div class="queries">
+      {{- range slice "KV Cache" "投机解码" "RoPE" "量化" }}
+      <button type="button" data-keyword="{{ . }}">{{ . }}</button>
+      {{- end }}
+    </div>
+  </div>
+  <p class="catalog-note js-only">收藏只保存在此浏览器。按 <kbd>/</kbd> 搜索，用 <kbd>↑</kbd> <kbd>↓</kbd> 选择，按 <kbd>Enter</kbd> 阅读。</p>
+</div>

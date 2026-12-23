@@ -17,7 +17,41 @@ hasCJKLanguage = true
   series = "series"
 
 [outputs]
-  home = ["HTML", "RSS", "JSON"]
+  home = ["HTML", "RSS", "JSON", "lab", "journal", "paths", "catalog"]
+
+# The reading lab reuses published pages. None of its URLs are advertised as
+# alternatives of the canonical site, or listed in the blog's feed or sitemap.
+[outputFormats.lab]
+  mediaType = "text/html"
+  path = "lab"
+  isHTML = true
+  notAlternative = true
+[outputFormats.journal]
+  mediaType = "text/html"
+  path = "lab/journal"
+  isHTML = true
+  notAlternative = true
+[outputFormats.paths]
+  mediaType = "text/html"
+  path = "lab/paths"
+  isHTML = true
+  notAlternative = true
+[outputFormats.catalog]
+  mediaType = "text/html"
+  path = "lab/catalog"
+  isHTML = true
+  notAlternative = true
+[outputFormats.reader]
+  mediaType = "text/html"
+  path = "lab/read"
+  isHTML = true
+  notAlternative = true
+
+[[cascade]]
+  outputs = ["HTML", "reader"]
+  [cascade.target]
+    kind = "page"
+    path = "/{posts,ai-fundamentals,model-inference,papers,math,leetcode}/**"
 
 [params]
   env = "production"

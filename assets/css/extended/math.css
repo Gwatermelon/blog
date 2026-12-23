@@ -1,0 +1,17 @@
+/* Scroll wide equations locally. Numbered CHTML formulas set an inline min-width. */
+.post-content mjx-container[display="true"] {
+  min-width: 0 !important;
+  max-width: 100%;
+  overflow: auto hidden;
+  padding-block: 4px;
+}
+
+@media (max-width: 700px) {
+  .post-content mjx-container:not([display]) {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: middle;
+    overflow: auto hidden;
+    padding-block: .2em;
+  }
+}
