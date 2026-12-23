@@ -1,0 +1,28 @@
+{{- /* Both layouts use the same hand-picked sequence. Resolve and check it once. */ -}}
+{{- $routes := slice -}}
+{{- $ids := slice -}}
+{{- range (readFile "data/reading.yaml" | transform.Unmarshal).routes -}}
+  {{- $route := . -}}
+  {{- if or (not (findRE "^[a-z][a-z0-9-]*$" .id)) (in $ids .id) (lt (len .steps) 2) -}}
+    {{- errorf "Invalid or duplicate topic id, or too few articles in %q" .id -}}
+  {{- end -}}
+  {{- $ids = $ids | append .id -}}
+  {{- $steps := slice -}}
+  {{- $seen := slice -}}
+  {{- $minutes := 0 -}}
+  {{- range .steps -}}
+    {{- $step := . -}}
+    {{- with site.GetPage .page -}}
+      {{- if or .Draft (not .IsPage) (not (in site.Params.mainSections .Section)) (in $seen .RelPermalink) (not $step.question) -}}
+        {{- errorf "Invalid, repeated or unannotated page %s in topic %s" $step.page $route.id -}}
+      {{- end -}}
+      {{- $seen = $seen | append .RelPermalink -}}
+      {{- $minutes = add $minutes .ReadingTime -}}
+      {{- $steps = $steps | append (dict "post" . "question" $step.question) -}}
+    {{- else -}}
+      {{- errorf "Missing page %s in topic %s" $step.page $route.id -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $routes = $routes | append (dict "id" .id "name" .name "headline" .headline "intro" .intro "steps" $steps "minutes" $minutes) -}}
+{{- end -}}
+{{- return $routes -}}

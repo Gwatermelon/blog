@@ -1,0 +1,30 @@
+{{- $post := . -}}
+{{- $topics := partialCached "reading-routes.html" . "topics" -}}
+{{- $matches := slice -}}
+{{- range $route := $topics -}}
+  {{- range $i, $step := .steps -}}
+    {{- if eq $step.post.RelPermalink $post.RelPermalink -}}
+      {{- $matches = $matches | append (dict "route" $route "position" (add $i 1)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $matches }}
+<nav class="topic-trails" id="continue-reading" aria-label="按专题继续阅读">
+  {{- range . }}
+  {{- $last := eq .position (len .route.steps) -}}
+  {{- $index := cond $last 0 .position -}}
+  {{- $next := index .route.steps $index }}
+  <div class="topic-trail">
+    <a class="trail-topic" href="{{ "posts/" | relLangURL }}#topic-{{ .route.id }}">
+      <span>专题 · {{ .route.name }}</span>
+      <span>第 {{ .position }} / {{ len .route.steps }} 篇</span>
+    </a>
+    <a class="trail-next" href="{{ $next.post.RelPermalink }}">
+      <span>{{ if $last }}回看第一篇{{ else }}接着读{{ end }}</span>
+      <strong>{{ $next.post.Title }}</strong>
+    </a>
+    <p>{{ $next.question }}</p>
+  </div>
+  {{- end }}
+</nav>
+{{- end -}}

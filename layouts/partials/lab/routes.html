@@ -1,20 +1,9 @@
-{{- $routes := slice -}}
-{{- range (readFile "data/reading.yaml" | transform.Unmarshal).routes -}}
-  {{- $route := . -}}
-  {{- $steps := slice -}}
-  {{- $minutes := 0 -}}
+{{- $routes := partialCached "reading-routes.html" . "topics" -}}
+{{- range $route := $routes -}}
   {{- range .steps -}}
-    {{- $step := . -}}
-    {{- with site.GetPage .page -}}
-      {{- if not (.OutputFormats.Get "reader") -}}
-        {{- errorf "No reader output for %s in route %s" .RelPermalink $route.id -}}
-      {{- end -}}
-      {{- $minutes = add $minutes .ReadingTime -}}
-      {{- $steps = $steps | append (dict "post" . "question" $step.question) -}}
-    {{- else -}}
-      {{- errorf "Missing page %s in route %s" $step.page $route.id -}}
+    {{- if not (.post.OutputFormats.Get "reader") -}}
+      {{- errorf "No reader output for %s in route %s" .post.RelPermalink $route.id -}}
     {{- end -}}
   {{- end -}}
-  {{- $routes = $routes | append (dict "id" .id "name" .name "headline" .headline "intro" .intro "steps" $steps "minutes" $minutes) -}}
 {{- end -}}
 {{- return $routes -}}

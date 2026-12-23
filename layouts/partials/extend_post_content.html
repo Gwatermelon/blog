@@ -1,5 +1,6 @@
 {{- $mainSections := site.Params.mainSections | default slice -}}
 {{- if and .IsPage (in $mainSections .Section) (not .Draft) -}}
+{{- partial "topic-continue.html" . -}}
 <section class="article-downloads" aria-label="文章下载">
   <button class="article-downloads-word" type="button" data-docx-download>
     <span class="article-downloads-icon" aria-hidden="true">W</span>

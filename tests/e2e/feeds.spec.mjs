@@ -53,7 +53,7 @@ test('the YOCO article and its tag have distinct titles and useful summaries', a
 
 test('the archive feed follows all archive pages while the root feed keeps site updates', async ({ page }) => {
   await page.goto('/posts/');
-  await expect(page.locator('.archive-heading a')).toHaveAttribute('href', '/posts/index.xml');
+  await expect(page.locator('.archive-heading a[type="application/rss+xml"]')).toHaveAttribute('href', '/posts/index.xml');
   const report = await page.evaluate(async () => {
     const load = async (path, type) => {
       const response = await fetch(path);

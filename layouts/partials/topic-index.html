@@ -1,0 +1,46 @@
+{{- $topics := partialCached "reading-routes.html" . "topics" -}}
+<section id="topics" aria-labelledby="topics-heading">
+  <div class="archive-heading">
+    <h2 id="topics-heading">按专题读</h2>
+    <a href="#top">按时间浏览 ↑</a>
+  </div>
+  <p>{{ len $topics }} 个专题。展开一个问题，按顺序读，或从中间开始。</p>
+  {{- range $topics }}
+  <details class="topic-item" id="topic-{{ .id }}">
+    <summary>
+      <span class="topic-name">{{ .name }}</span>
+      <span class="topic-question">{{ .headline }}</span>
+      <span class="topic-size">{{ len .steps }} 篇</span>
+    </summary>
+    <div class="topic-body">
+      <p>{{ .intro }}</p>
+      <ol>
+        {{- range .steps }}
+        <li>
+          <a href="{{ .post.RelPermalink }}">{{ .post.Title }}</a>
+          <p>{{ .question }}</p>
+        </li>
+        {{- end }}
+      </ol>
+    </div>
+  </details>
+  {{- end }}
+</section>
+<script>
+  // A direct link from an article should also open its route on arrival.
+  (() => {
+    const reveal = () => {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target?.matches('#topics .topic-item')) target.open = true;
+    };
+    reveal();
+    window.addEventListener('hashchange', reveal);
+    for (const item of document.querySelectorAll('#topics .topic-item')) {
+      item.addEventListener('toggle', () => {
+        const fragment = '#' + item.id;
+        if (item.open && location.hash !== fragment) history.replaceState(history.state, '', fragment);
+        if (!item.open && location.hash === fragment) history.replaceState(history.state, '', '#topics');
+      });
+    }
+  })();
+</script>

@@ -5,8 +5,9 @@
   <span class="todo-eyebrow">ARTICLE ARCHIVE</span>
   <div class="archive-heading">
     <h1>{{ .Title }}</h1>
+    <a class="topics-link" href="{{ "posts/" | relLangURL }}#topics">按专题读</a>
     {{- with .OutputFormats.Get "RSS" }}
-      <a href="{{ .RelPermalink }}" type="application/rss+xml" title="订阅技术文章，不含关于和 Todo">订阅文章 RSS</a>
+      <a href="{{ .RelPermalink }}" type="application/rss+xml" title="订阅技术文章，不含关于和 Todo" aria-label="订阅文章 RSS"><span>订阅文章 </span>RSS</a>
     {{- end }}
   </div>
   {{- with .Description }}<div class="post-description">{{ . | markdownify }}</div>{{- end }}
@@ -59,6 +60,10 @@
     {{- end }}
   </nav>
 </footer>
+{{- end }}
+
+{{- if eq $paginator.PageNumber 1 }}
+  {{- partial "topic-index.html" . }}
 {{- end }}
 
 {{- end }}
