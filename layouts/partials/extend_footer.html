@@ -1,0 +1,11 @@
+{{- if not site.Params.disableScrollToTop }}
+<script>
+  (() => {
+    const link = document.getElementById('top-link');
+    if (!link) return;
+    link.setAttribute('aria-label', '返回顶部');
+    link.title = '返回顶部 (Alt + G)';
+    document.querySelector('footer.footer')?.prepend(link);
+  })();
+</script>
+{{- end }}

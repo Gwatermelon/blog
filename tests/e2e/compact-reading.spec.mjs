@@ -39,3 +39,20 @@ test('classic outline starts compact before typesetting and opens as a desktop s
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(toc).toHaveJSProperty('open', false);
 });
+
+test('the return-to-top link stays out of the article column on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/model-inference/model-quantization-fundamentals/');
+  await page.evaluate(() => scrollTo(0, 1980));
+  const link = page.getByRole('link', { name: '返回顶部' });
+  await expect(link).toBeVisible();
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    const text = await page.locator('.post-content').boundingBox();
+    const button = await link.boundingBox();
+    expect(button.x).toBeGreaterThanOrEqual(text.x + text.width);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+  }
+  await link.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
