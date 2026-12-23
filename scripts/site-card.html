@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1200,initial-scale=1">
+  <title>Ge Zhang · 技术笔记</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: #f2f6ff; background: #0c1628;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    main {
+      position: relative; width: 1200px; height: 630px; padding: 70px 76px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    header { display: flex; align-items: center; gap: 24px; font-size: 36px; font-weight: 620; letter-spacing: -.5px; }
+    b {
+      display: grid; place-items: center; width: 80px; height: 80px; padding-top: 3px;
+      background: #f2f6ff; color: #0c1628; letter-spacing: -3px; font-size: 38px;
+      font-weight: 780; position: relative; border-radius: 15px;
+    }
+    b::after {
+      content: ""; position: absolute; width: 10px; height: 10px; right: 10px; top: 10px;
+      border-radius: 50%; background: #17b899;
+    }
+    h1 { margin: 0; font-size: 100px; letter-spacing: -1.9px; line-height: 1.12; font-weight: 700; }
+    h1 small {
+      display: block; letter-spacing: .012em; color: #77aaff;
+      font-size: 78px; line-height: 1.25; font-weight: 670; margin-top: 10px;
+    }
+    footer { display: flex; align-items: center; gap: 17px; font-size: 32px; font-weight: 530; color: #b3c5df; letter-spacing: .012em; }
+    footer i { width: 7px; height: 7px; border-radius: 50%; background: #49d9b2; }
+    .matrix {
+      position: absolute; right: 72px; top: 105px;
+      display: grid; grid-template-columns: repeat(12, 28px); grid-auto-rows: 28px; gap: 7px;
+    }
+    .matrix i { display: block; border-radius: 5px; background: #81b1ff; position: relative; }
+    .matrix .future { background: none; }
+    .future::after {
+      content: ""; position: absolute; left: 12px; top: 12px; width: 4px; height: 4px;
+      background: #304158; border-radius: 50%;
+    }
+    .matrix .diagonal { background: #49d9b2; }
+    .matrix i:last-child { border: 3px solid #f2f6ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>GZ</b>zhangge.dev</header>
+    <h1>Ge Zhang<small>技术笔记</small></h1>
+    <footer>AI 基础<i></i>模型推理<i></i>论文研读</footer>
+    <div class="matrix" role="img" aria-label="下三角注意力图案"></div>
+  </main>
+  <script>
+    // A decorative causal mask, not a measurement from a model.
+    const matrix = document.querySelector('.matrix');
+    for (let row = 0; row < 12; row++) {
+      for (let col = 0; col < 12; col++) {
+        const cell = document.createElement('i');
+        if (col > row) cell.className = 'future';
+        else if (row === col) cell.className = 'diagonal';
+        else cell.style.opacity = .15 + .7 * Math.cos(.64 * row - 1.25 * col + row * col * .035) ** 4;
+        matrix.append(cell);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -74,6 +74,8 @@ npm run test:e2e
 
 首页贡献图按 GitHub 用户缓存到浏览器：一小时内直接复用；一小时至七天内先显示缓存再刷新；刷新失败时保留旧记录并标注状态。缓存损坏或浏览器禁用存储时仍可直接请求接口。
 
+分享图的源文件是 [scripts/site-card.html](scripts/site-card.html)。修改后，在装有中文字体、已安装 Playwright Chromium 的环境运行 `npm run render:card`，检查 `static/images/cards/site-card.png` 并一并提交。日常构建直接使用仓库中的 PNG。原有 `/images/site-card.png` 继续保留，方便旧链接访问。
+
 ## 许可
 
 网站程序代码使用 [MIT License](LICENSE)。原创文章与图片适用 [内容版权说明](CONTENT_LICENSE.md)，第三方材料仍归原权利人所有。

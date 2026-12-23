@@ -15,6 +15,23 @@ test('home page keeps the contribution calendar and article feed usable', async 
   expect(hasHorizontalOverflow).toBe(false);
 });
 
+test('home and article links describe the same correctly sized social card', async ({ page, request }) => {
+  const source = '/images/cards/site-card.png';
+  const response = await request.get(source);
+  expect(response.ok()).toBe(true);
+  const png = await response.body();
+  expect(png.subarray(1, 4).toString()).toBe('PNG');
+  for (const path of ['/', '/ai-fundamentals/multi-head-latent-attention/']) {
+    await page.goto(path);
+    for (const selector of ['property="og:image"', 'name="twitter:image"']) {
+      await expect(page.locator('meta[' + selector + ']')).toHaveAttribute('content', 'https://zhangge.dev' + source);
+    }
+    await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', String(png.readUInt32BE(16)));
+    await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute('content', String(png.readUInt32BE(20)));
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /zhangge\.dev/);
+  }
+});
+
 test('OBS formulas are rendered by MathJax', async ({ page }) => {
   await page.goto('/model-inference/optimal-brain-surgeon/');
 

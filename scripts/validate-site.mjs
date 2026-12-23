@@ -210,7 +210,8 @@ const requiredAssets = [
   'static/favicon-32x32.png',
   'static/apple-touch-icon.png',
   'static/safari-pinned-tab.svg',
-  'static/images/site-card.png'
+  'static/images/site-card.png',
+  'static/images/cards/site-card.png'
 ];
 
 for (const asset of requiredAssets) {
@@ -332,7 +333,7 @@ if (publicDir) {
     const homePath = path.join(publicRoot, 'index.html');
     if (fs.existsSync(homePath)) {
       const homeHtml = readText(homePath);
-      if (!/site-card\.png/.test(homeHtml)) addIssue('Home page is missing the social preview image');
+      if (!homeHtml.includes('/images/cards/site-card.png')) addIssue('Home page is missing the social preview image');
       if (!/"@type":"Person"/.test(homeHtml)) addIssue('Home page schema publisher must be Person');
       if (!/class=github-contributions/.test(homeHtml)) addIssue('Home page is missing the GitHub contributions calendar');
       if (!/\/js\/github-contributions\.min\.[a-f0-9]+\.js/.test(homeHtml)) addIssue('Home page is missing its fingerprinted GitHub contributions script');

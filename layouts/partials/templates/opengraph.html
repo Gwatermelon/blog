@@ -46,6 +46,14 @@
   {{- with partial "_funcs/get-page-images" . }}
     {{- range . | first 6 }}
       <meta property="og:image" content="{{ .Permalink }}">
+      {{- if eq .Permalink ("images/cards/site-card.png" | absURL) }}
+        {{- $alt := "Ge Zhang 技术笔记，zhangge.dev，AI 基础、模型推理与论文研读，右侧为下三角注意力图案" -}}
+        <meta property="og:image:type" content="image/png">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="{{ $alt }}">
+        <meta name="twitter:image:alt" content="{{ $alt }}">
+      {{- end }}
     {{- end }}
   {{- end }}
 {{- end }}
