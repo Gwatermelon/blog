@@ -2,6 +2,8 @@
 
 这是一个基于 [Hugo](https://gohugo.io/) 和 PaperMod 主题构建的个人技术博客，主要记录张革在 AI 基础、大模型推理、程序分析和工程实践方面的学习与思考。
 
+> **阅读体验草稿** · [查看改前改后和四份文章试稿](docs/reading-lab.md) · [打开推荐版](https://codex-reading-lab.blog-shf.pages.dev/) · [比较四种入口](https://codex-reading-lab.blog-shf.pages.dev/lab/)
+
 ## 在线访问
 
 本项目托管在 **Cloudflare Pages**，内容持续更新并发布到以下地址：
