@@ -12,6 +12,18 @@
   {{- $pager = .Paginate (union .RegularPages .Sections) -}}
 {{- end -}}
 {{- $head := partial "head.html" . -}}
+{{- /* Distinguish a tag, category or series from an article with the same name.
+      Keep handcrafted descriptions on their original, first page. */ -}}
+{{- $lead := "" -}}
+{{- if eq .Kind "term" -}}
+  {{- $kind := index (dict "tags" "标签" "categories" "分类" "series" "系列") .Data.Plural -}}
+  {{- with $kind -}}
+    {{- $head = replace $head "<title>" (printf "<title>%s · " .) 1 -}}
+    {{- if not $.Description -}}
+      {{- $lead = printf "%s「%s」共 %d 篇。" . $.Title $pager.TotalNumberOfElements -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- if gt $pager.PageNumber 1 -}}
   {{- /* Keep the theme's head, assets and RSS links. Scope changes to the
         two URL attributes and the document title, never the whole base URL. */ -}}
@@ -23,5 +35,20 @@
   {{- $og := `property="og:url" content="%s"` -}}
   {{- $head = replace $head (printf $og .Permalink) (printf $og $url) 1 -}}
   {{- $head = replace $head "</title>" (printf " · 第 %d 页</title>" $pager.PageNumber) 1 -}}
+  {{- $name := cond .IsHome "最新文章" .Title -}}
+  {{- $lead = printf "%s第 %d 页，共 %d 页。" ($lead | default $name) $pager.PageNumber $pager.TotalPages -}}
+{{- end -}}
+{{- if and $lead $pager.Pages -}}
+  {{- $names := slice -}}
+  {{- range first 3 $pager.Pages -}}
+    {{- $names = $names | append (printf "《%s》" .Title) -}}
+  {{- end -}}
+  {{- $excerpt := printf "本页收录%s%s。" (delimit $names "、") (cond (gt (len $pager.Pages) 3) "等文章" "") -}}
+  {{- if eq $pager.TotalNumberOfElements 1 -}}
+    {{- $excerpt = (index $pager.Pages 0).Description | default $excerpt -}}
+  {{- end -}}
+  {{- $old := (.Description | default site.Params.description) | htmlEscape -}}
+  {{- $description := printf "%s%s" $lead $excerpt | plainify | truncate 150 | htmlEscape -}}
+  {{- $head = replace $head (printf `content="%s"` $old) (printf `content="%s"` $description) -}}
 {{- end -}}
 {{- $head | safeHTML -}}

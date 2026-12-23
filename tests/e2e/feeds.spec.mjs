@@ -39,6 +39,18 @@ test('page two identifies itself, keeps the base feed and excludes utility pages
   }
 });
 
+test('the YOCO article and its tag have distinct titles and useful summaries', async ({ page }) => {
+  await page.goto('/papers/yoco/');
+  const title = await page.title();
+  await page.goto('/tags/yoco/');
+  expect(await page.title()).not.toBe(title);
+  await expect(page).toHaveTitle(/^标签 · YOCO /);
+  const summary = await page.locator('meta[name="description"]').getAttribute('content');
+  expect(summary).toContain('标签「YOCO」');
+  await expect(page.locator('[property="og:description"]')).toHaveAttribute('content', summary);
+  await expect(page.locator('[name="twitter:description"]')).toHaveAttribute('content', summary);
+});
+
 test('the archive feed follows all archive pages while the root feed keeps site updates', async ({ page }) => {
   await page.goto('/posts/');
   await expect(page.locator('.archive-heading a')).toHaveAttribute('href', '/posts/index.xml');
